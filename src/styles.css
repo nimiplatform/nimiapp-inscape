@@ -1,6 +1,5 @@
 @import '@nimiplatform/kit/ui/styles.css';
 @import '@nimiplatform/kit/ui/themes/light.css';
-@import '@nimiplatform/kit/ui/themes/nimi-accent.css';
 
 @import 'tailwindcss';
 
@@ -44,6 +43,7 @@
   --nimi-action-primary-bg-hover: #3c5137;
   --nimi-action-primary-bg-active: #31442d;
   --nimi-action-primary-text: var(--inscape-text-on-brand);
+  --nimi-shell-accent: #4a6244;
 }
 
 html,
@@ -3126,4 +3126,10 @@ textarea:read-only {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+}
+.inscape-runtime-settings__slot-meta {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #6b795e;
+  line-height: 1.5;
 }

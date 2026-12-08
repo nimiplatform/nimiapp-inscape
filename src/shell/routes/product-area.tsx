@@ -1,10 +1,13 @@
 // Unified Nimi Runtime-storage boot, adult eligibility and the three product faces.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NimiAccountControl, type NimiAppScope } from '@nimiplatform/kit/auth/app';
+import type { NimiAppScope } from '@nimiplatform/app-shell';
 import { SaveRecovery } from '../../product/components/interaction.tsx';
-import { RuntimeStoragePersistenceAdapter } from '../persistence/runtime-storage-persistence-adapter.ts';
+import {
+  RuntimeStoragePersistenceAdapter,
+  type InscapeStorageScopeSource,
+} from '../persistence/runtime-storage-persistence-adapter.ts';
 import type { PersistenceClient } from '../../product/persistence/persistence-client.ts';
 import {
   InscapeStoreProvider,
@@ -19,53 +22,45 @@ import { InscapeSettingsProvider } from '../../product/settings/settings-context
 import { ensureLocalAIConfig, InscapeRuntimeSettingsSection } from '../ai/inscape-ai-config.tsx';
 import { setInscapeNimiClient } from '../infra/inscape-nimi-client.ts';
 import { describeError, logRendererEvent } from '../infra/renderer-log.ts';
-import type { InscapePlatform } from '../mount-inscape.tsx';
+import { useNimiShell } from '../nimi-shell-context.tsx';
 
-function createPersistenceClient(scope: NimiAppScope): PersistenceClient {
+function createPersistenceClient(scope: InscapeStorageScopeSource): PersistenceClient {
   return new RuntimeStoragePersistenceAdapter(scope);
 }
 
-export function ProductArea({
-  scope,
-  platform,
-}: {
-  readonly scope: NimiAppScope;
-  readonly platform: InscapePlatform;
-}) {
-  return <ProductAreaWithPersistence scope={scope} platform={platform} />;
+export function ProductArea({ scope }: { readonly scope: NimiAppScope }) {
+  return <ProductAreaWithPersistence scope={scope} />;
 }
 
-function ProductAreaWithPersistence({
-  scope,
-  platform,
-}: {
-  readonly scope: NimiAppScope;
-  readonly platform: InscapePlatform;
-}) {
-  const { i18n } = useTranslation();
-  const language = i18n.language.startsWith('zh') ? 'zh' : 'en';
+function ProductAreaWithPersistence({ scope }: { readonly scope: NimiAppScope }) {
+  const { shell, isWeb } = useNimiShell();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
 
   useEffect(() => {
     setInscapeNimiClient(scope.client);
-    void ensureLocalAIConfig(scope).catch((error) => {
-      if (scope.signal.aborted) return;
-      logRendererEvent({
-        level: 'warn',
-        area: 'ai-config',
-        message: 'action:ensure-local-ai-config-deferred',
-        details: { error: describeError(error) },
+    void ensureLocalAIConfig(scope)
+      .then(() => shell?.refreshSlots())
+      .catch((error) => {
+        if (scope.signal.aborted) return;
+        logRendererEvent({
+          level: 'warn',
+          area: 'ai-config',
+          message: 'action:ensure-local-ai-config-deferred',
+          details: { error: describeError(error) },
+        });
       });
-    });
     return () => {
       setInscapeNimiClient(null);
     };
-  }, [scope]);
+  }, [scope, shell]);
 
   const persistenceClient = useMemo(
-    () => createPersistenceClient(scope),
-    [scope],
+    () => createPersistenceClient(() => scopeRef.current),
+    [],
   );
   const getAiClient = useCallback(() => {
     scope.signal.throwIfAborted();
@@ -77,12 +72,13 @@ function ProductAreaWithPersistence({
       open: settingsOpen,
       setOpen: setSettingsOpen,
       openSettings,
-      isWeb: platform.kind === 'web',
-      runtimeSettingsSlot: <InscapeRuntimeSettingsSection scope={scope} />,
-      accountControlSlot:
-        platform.kind === 'web' ? <NimiAccountControl language={language} /> : undefined,
+      isWeb,
+      runtimeSettingsSlot: (
+        <InscapeRuntimeSettingsSection scope={scope} onOpenModelDrawer={closeSettings} />
+      ),
+      accountControlSlot: <nimi-status-pill variant="compact" align="end" />,
     }),
-    [settingsOpen, openSettings, platform.kind, scope, language],
+    [settingsOpen, openSettings, closeSettings, isWeb, scope],
   );
 
   return (

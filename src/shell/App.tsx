@@ -1,22 +1,19 @@
 import { useTranslation } from 'react-i18next';
-import {
-  NimiAccountControl,
-  NimiAppAccessGate,
-  useNimiAppSession,
-  type NimiAppSessionSnapshot,
-} from '@nimiplatform/kit/auth/app';
 import { AmbientBackground } from '@nimiplatform/kit/ui';
 import { ShellLayout } from './app-shell/shell-layout.js';
+import { useNimiShell } from './nimi-shell-context.js';
 import { ProductArea } from './routes/product-area.js';
-import type { InscapePlatform } from './mount-inscape.js';
 
-export function App({ platform }: { readonly platform: InscapePlatform }) {
-  const { session } = useNimiAppSession();
-  const { t, i18n } = useTranslation();
-  const language = i18n.language.startsWith('zh') ? 'zh' : 'en';
+export function App() {
+  const { t } = useTranslation();
+  const { shell, ready, snapshot, scope, viewKey, error } = useNimiShell();
 
-  function desktopFallback(snapshot: NimiAppSessionSnapshot) {
-    if (snapshot.identity.status === 'checking') {
+  if (!scope || !viewKey) {
+    const checking =
+      !ready
+      || snapshot?.identity.status === 'checking'
+      || snapshot?.runtime.status === 'connecting';
+    if (checking && !error) {
       return (
         <AmbientBackground variant="mesh" className="flex h-screen w-screen items-center justify-center">
           <div className="space-y-4 text-center">
@@ -27,7 +24,7 @@ export function App({ platform }: { readonly platform: InscapePlatform }) {
       );
     }
 
-    const accountRequired = snapshot.identity.status === 'signed-out';
+    const accountRequired = snapshot?.identity.status === 'signed-out';
     return (
       <AmbientBackground variant="mesh" className="flex h-screen w-screen items-center justify-center">
         <div className="max-w-md space-y-4 px-6 text-center">
@@ -38,21 +35,24 @@ export function App({ platform }: { readonly platform: InscapePlatform }) {
             {t(accountRequired ? 'Runtime.accountRequiredBody' : 'Runtime.unavailableBody')}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              className="rounded-lg bg-stone-900 px-4 py-2 text-sm text-white"
-              onClick={() => void session.recheck()}
-            >
-              {t('Runtime.retry')}
-            </button>
-            <NimiAccountControl language={language} />
+            {shell?.session && (
+              <button
+                type="button"
+                className="rounded-lg bg-stone-900 px-4 py-2 text-sm text-white"
+                onClick={() => void shell.session?.recheck()}
+              >
+                {t('Runtime.retry')}
+              </button>
+            )}
+            <nimi-status-pill variant="compact" align="end" />
           </div>
-          {snapshot.issue && (
+          {(snapshot?.issue || error) && (
             <details className="text-left text-xs opacity-60">
               <summary>{t('Runtime.technicalDetails')}</summary>
-              {snapshot.issue.message && <p className="mt-2 break-words">{snapshot.issue.message}</p>}
-              {snapshot.issue.reasonCode && <code className="mt-1 block break-words">{snapshot.issue.reasonCode}</code>}
-              {snapshot.issue.actionHint && <code className="mt-1 block break-words">{snapshot.issue.actionHint}</code>}
+              {snapshot?.issue?.message && <p className="mt-2 break-words">{snapshot.issue.message}</p>}
+              {snapshot?.issue?.reasonCode && <code className="mt-1 block break-words">{snapshot.issue.reasonCode}</code>}
+              {snapshot?.issue?.actionHint && <code className="mt-1 block break-words">{snapshot.issue.actionHint}</code>}
+              {!snapshot?.issue && error && <p className="mt-2 break-words">{error}</p>}
             </details>
           )}
         </div>
@@ -61,16 +61,8 @@ export function App({ platform }: { readonly platform: InscapePlatform }) {
   }
 
   return (
-    <NimiAppAccessGate
-      language={language}
-      title={t('Experience.appTitle')}
-      fallback={platform.kind === 'desktop' ? desktopFallback : undefined}
-    >
-      {(scope) => (
-        <ShellLayout>
-          <ProductArea key={scope.viewKey} scope={scope} platform={platform} />
-        </ShellLayout>
-      )}
-    </NimiAppAccessGate>
+    <ShellLayout>
+      <ProductArea key={viewKey} scope={scope} />
+    </ShellLayout>
   );
 }

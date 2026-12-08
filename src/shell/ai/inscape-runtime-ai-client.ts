@@ -2,6 +2,8 @@ import { isStructuredAiMode, type StructuredAiMode } from '../../domain/ai-mode.
 import type { NimiAppRuntimeClient } from '@nimiplatform/sdk';
 import { getInscapeNimiClient } from '../infra/inscape-nimi-client.ts';
 
+export const INSCAPE_MAIN_SLOT_ID = 'main';
+
 export type InscapeAiRuntimeClient = Pick<NimiAppRuntimeClient, 'aiConfig' | 'ai'>;
 
 export type InscapeTextRequest = {
@@ -38,7 +40,10 @@ export function createInscapeRuntimeAiClient(
   options: InscapeRuntimeAiClientOptions,
 ): InscapeRuntimeAiClient {
   const getClient = options.getClient ?? getInscapeNimiClient;
-  const stopped = (): InscapeTextResult => ({ ok: false, failure: { kind: 'processing_stopped', detail: 'Source material is no longer available for analysis.' } });
+  const stopped = (): InscapeTextResult => ({
+    ok: false,
+    failure: { kind: 'processing_stopped', detail: 'Source material is no longer available for analysis.' },
+  });
   const isActive = () => !options.signal?.aborted && options.canProcess();
   return {
     async generate(request) {
@@ -54,7 +59,7 @@ export function createInscapeRuntimeAiClient(
         if (!(await options.beforeGenerate()) || !isActive()) return stopped();
         // @nimi-authority: rule.inscape.runtime-ai.r002
         const client = getClient();
-        const config = await client.aiConfig.get();
+        const config = await client.aiConfig.get({ slotId: INSCAPE_MAIN_SLOT_ID });
         if (!isActive()) return stopped();
         const binding = config.config?.capabilities.find(
           (item) => item.capabilityContract === 'text.generate',
@@ -70,25 +75,46 @@ export function createInscapeRuntimeAiClient(
         }
         const context = options.getAgeContext(request);
         const system = [request.system, context].filter(Boolean).join('\n\n');
-        const result = await client.ai.text.generateCandidate({
-          messages: [
-            ...(system ? [{ role: 'system' as const, text: system }] : []),
-            { role: 'user' as const, text: request.user },
-          ],
-          temperature: request.temperature ?? 0.7,
-          topP: 0.95,
-          maxTokens: 3072,
-        });
+        const result = await client.ai.scenario.execute(
+          {
+            type: 'text-generate',
+            messages: [
+              ...(system ? [{ role: 'system' as const, text: system }] : []),
+              { role: 'user' as const, text: request.user },
+            ],
+            temperature: request.temperature ?? 0.7,
+            topP: 0.95,
+            maxTokens: 3072,
+          },
+          {
+            selection: { slotId: INSCAPE_MAIN_SLOT_ID },
+            routePolicy: 'local-only',
+            ...(options.signal ? { signal: options.signal } : {}),
+          },
+        );
         if (!isActive()) return stopped();
-        if (result.finishReason !== 'stop') {
+        if (result.output.type !== 'text-generate') {
           return {
             ok: false,
-            failure: result.finishReason === 'content-filter'
+            failure: {
+              kind: 'runtime_unavailable',
+              detail: 'Runtime returned an unexpected scenario output type.',
+            },
+          };
+        }
+        if (result.output.finishReason !== 'stop') {
+          return {
+            ok: false,
+            failure: result.output.finishReason === 'content-filter'
               ? { kind: 'content_filtered', detail: 'Runtime filtered this response. No candidate was adopted.' }
               : { kind: 'incomplete_output', detail: 'Runtime stopped before completing this response. No candidate was adopted.' },
           };
         }
-        const output = result.text.trim();
+        const output = result.output.items
+          .filter((item): item is Extract<typeof item, { readonly type: 'text' }> => item.type === 'text')
+          .map((item) => item.text)
+          .join('')
+          .trim();
         if (!output) {
           return {
             ok: false,

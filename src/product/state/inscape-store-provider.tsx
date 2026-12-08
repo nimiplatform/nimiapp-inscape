@@ -29,9 +29,19 @@ export function InscapeStoreProvider({
   aiSignal?: AbortSignal;
   children: ReactNode;
 }) {
+  const clientRef = useRef(client);
+  clientRef.current = client;
   const storeRef = useRef<InscapeStore | null>(null);
   if (storeRef.current === null) {
-    storeRef.current = createInscapeStore(client);
+    const liveClient: PersistenceClient = {
+      get adapter_kind() {
+        return clientRef.current.adapter_kind;
+      },
+      load: () => clientRef.current.load(),
+      save: (snapshot, options) => clientRef.current.save(snapshot, options),
+      clear: () => clientRef.current.clear(),
+    };
+    storeRef.current = createInscapeStore(liveClient);
   }
   const aiRuntime = useMemo(
     () => ({ getClient: getAiClient, signal: aiSignal }),

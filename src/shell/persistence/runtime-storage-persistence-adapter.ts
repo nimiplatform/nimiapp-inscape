@@ -1,4 +1,4 @@
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session';
+import type { NimiAppScope } from '@nimiplatform/app-shell';
 import { validateInscapeSpace } from '../../contracts/inscape-space-validator.ts';
 import type { InscapeSpace } from '../../domain/inscape-space.ts';
 import type {
@@ -16,6 +16,8 @@ export type InscapeStorageScope = {
   readonly client: Pick<NimiAppScope['client'], 'storage'>;
   readonly signal: AbortSignal;
 };
+
+export type InscapeStorageScopeSource = InscapeStorageScope | (() => InscapeStorageScope);
 
 type StorageErrorLike = {
   readonly code?: unknown;
@@ -62,65 +64,76 @@ function hasSelfQuarantineRecord(space: InscapeSpace): boolean {
 // @nimi-authority: rule.inscape.privacy.r005
 export class RuntimeStoragePersistenceAdapter implements PersistenceClient {
   readonly adapter_kind = 'nimi_storage' as const;
-  private readonly scope: InscapeStorageScope;
+  private readonly resolveScope: () => InscapeStorageScope;
   private readonly spacePath: string;
   private readonly pendingPath: string;
 
   constructor(
-    scope: InscapeStorageScope,
+    scope: InscapeStorageScopeSource,
     options: { spacePath?: string; pendingPath?: string } = {},
   ) {
-    this.scope = scope;
+    this.resolveScope = typeof scope === 'function' ? scope : () => scope;
     this.spacePath = options.spacePath ?? INSCAPE_SPACE_STORAGE_PATH;
     this.pendingPath = options.pendingPath ?? INSCAPE_QUARANTINE_PENDING_STORAGE_PATH;
   }
 
-  private async readJsonAsset(relativePath: string): Promise<{ found: false } | { found: true; raw: string }> {
-    this.scope.signal.throwIfAborted();
+  private async readJsonAsset(
+    scope: InscapeStorageScope,
+    relativePath: string,
+  ): Promise<{ found: false } | { found: true; raw: string }> {
+    scope.signal.throwIfAborted();
     try {
-      const result = await this.scope.client.storage.assets.read({ relativePath });
+      const result = await scope.client.storage.assets.read({ relativePath });
       const decoder = new TextDecoder('utf-8', { fatal: true });
       let raw = '';
       for await (const chunk of result.body) {
-        this.scope.signal.throwIfAborted();
+        scope.signal.throwIfAborted();
         raw += decoder.decode(chunk, { stream: true });
       }
-      this.scope.signal.throwIfAborted();
+      scope.signal.throwIfAborted();
       raw += decoder.decode();
       return { found: true, raw };
     } catch (error) {
-      if (!this.scope.signal.aborted && isNotFoundError(error)) {
+      if (!scope.signal.aborted && isNotFoundError(error)) {
         return { found: false };
       }
       throw error;
     }
   }
 
-  private async writeJsonAsset(relativePath: string, payload: string): Promise<void> {
-    this.scope.signal.throwIfAborted();
-    await this.scope.client.storage.assets.write({
+  private async writeJsonAsset(
+    scope: InscapeStorageScope,
+    relativePath: string,
+    payload: string,
+  ): Promise<void> {
+    scope.signal.throwIfAborted();
+    await scope.client.storage.assets.write({
       relativePath,
       body: new TextEncoder().encode(payload),
       mediaType: 'application/json',
       overwrite: true,
     });
-    this.scope.signal.throwIfAborted();
+    scope.signal.throwIfAborted();
   }
 
-  private async removeAssetIfPresent(relativePath: string): Promise<void> {
-    this.scope.signal.throwIfAborted();
+  private async removeAssetIfPresent(
+    scope: InscapeStorageScope,
+    relativePath: string,
+  ): Promise<void> {
+    scope.signal.throwIfAborted();
     try {
-      await this.scope.client.storage.assets.remove(relativePath);
+      await scope.client.storage.assets.remove(relativePath);
     } catch (error) {
-      if (!this.scope.signal.aborted && isNotFoundError(error)) return;
+      if (!scope.signal.aborted && isNotFoundError(error)) return;
       throw error;
     }
-    this.scope.signal.throwIfAborted();
+    scope.signal.throwIfAborted();
   }
 
   async load(): Promise<LoadResult> {
+    const scope = this.resolveScope();
     try {
-      const pending = await this.readJsonAsset(this.pendingPath);
+      const pending = await this.readJsonAsset(scope, this.pendingPath);
       if (pending.found) {
         let parsedPending: unknown;
         try {
@@ -149,7 +162,7 @@ export class RuntimeStoragePersistenceAdapter implements PersistenceClient {
         return { ok: true, snapshot: null, pendingQuarantine: parsedPending as InscapeSpace };
       }
 
-      const stored = await this.readJsonAsset(this.spacePath);
+      const stored = await this.readJsonAsset(scope, this.spacePath);
       if (!stored.found) return { ok: true, snapshot: null };
 
       let parsed: unknown;
@@ -266,18 +279,19 @@ export class RuntimeStoragePersistenceAdapter implements PersistenceClient {
     }
 
     const serialized = JSON.stringify(snapshot);
+    const scope = this.resolveScope();
     try {
       if (options.confirmedQuarantine) {
         if (snapshot.quarantine.length === 0) {
           throw new Error('confirmed quarantine material required');
         }
-        await this.writeJsonAsset(this.pendingPath, serialized);
+        await this.writeJsonAsset(scope, this.pendingPath, serialized);
       } else {
-        const pending = await this.readJsonAsset(this.pendingPath);
+        const pending = await this.readJsonAsset(scope, this.pendingPath);
         if (pending.found) {
           throw new Error('pending quarantine must be recovered before ordinary writes');
         }
-        const existing = await this.readJsonAsset(this.spacePath);
+        const existing = await this.readJsonAsset(scope, this.spacePath);
         if (existing.found) {
           const parsedExisting = JSON.parse(existing.raw) as { self_subject?: unknown };
           if (parsedExisting.self_subject === null && snapshot.self_subject !== null) {
@@ -286,9 +300,9 @@ export class RuntimeStoragePersistenceAdapter implements PersistenceClient {
         }
       }
 
-      await this.writeJsonAsset(this.spacePath, serialized);
+      await this.writeJsonAsset(scope, this.spacePath, serialized);
       if (options.confirmedQuarantine) {
-        await this.removeAssetIfPresent(this.pendingPath);
+        await this.removeAssetIfPresent(scope, this.pendingPath);
       }
       return { ok: true };
     } catch (cause) {
@@ -304,9 +318,10 @@ export class RuntimeStoragePersistenceAdapter implements PersistenceClient {
   }
 
   async clear(): Promise<ClearResult> {
+    const scope = this.resolveScope();
     try {
-      await this.removeAssetIfPresent(this.spacePath);
-      await this.removeAssetIfPresent(this.pendingPath);
+      await this.removeAssetIfPresent(scope, this.spacePath);
+      await this.removeAssetIfPresent(scope, this.pendingPath);
       return { ok: true };
     } catch (cause) {
       return {

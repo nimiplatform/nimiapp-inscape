@@ -510,6 +510,9 @@
     "reconnect": "重新连接",
     "localModelTitle": "本地文字模型",
     "localModelNote": "心相仅使用你主机上的本地文字模型，不会回退或转发至云端。",
+    "chooseLocalModel": "配置本地模型",
+    "localModelCurrent": "当前本地模型：{{model}}",
+    "localModelUnset": "尚未选择本地文字模型，请打开模型抽屉选择。",
     "localModelOnlyError": "心相仅支持本地文字模型，不允许切换到云端路由。",
     "aiConfigError": "AI 配置操作未完成，请确认 Nimi 连接可用后重试。"
   }

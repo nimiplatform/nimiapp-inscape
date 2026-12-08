@@ -510,6 +510,9 @@
     "reconnect": "Reconnect",
     "localModelTitle": "Local text model",
     "localModelNote": "Inscape uses only local text models on your host and never falls back to cloud routes.",
+    "chooseLocalModel": "Configure local model",
+    "localModelCurrent": "Active local model: {{model}}",
+    "localModelUnset": "No local text model selected yet. Open the model drawer to choose one.",
     "localModelOnlyError": "Inscape supports local text models only and cannot switch to a cloud route.",
     "aiConfigError": "Could not update AI configuration. Check your Nimi connection and try again."
   }

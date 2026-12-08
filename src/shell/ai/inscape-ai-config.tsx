@@ -10,29 +10,6 @@ export const INSCAPE_MAIN_SLOT_ID = 'main';
 export const INSCAPE_TEXT_CAPABILITY = 'text.generate';
 
 // @nimi-authority: rule.inscape.runtime-ai.r002
-export async function ensureLocalAIConfig(scope: NimiAppScope): Promise<void> {
-  if (scope.signal.aborted) return;
-  const current = await scope.client.aiConfig.get({ slotId: INSCAPE_MAIN_SLOT_ID });
-  if (scope.signal.aborted) return;
-  const existing = current.config?.capabilities.find(
-    (entry) => entry.capabilityContract === INSCAPE_TEXT_CAPABILITY,
-  );
-  if (existing?.route.oneofKind === 'local') return;
-  const result = await scope.client.aiConfig.overwrite({
-    slotId: INSCAPE_MAIN_SLOT_ID,
-    expectedRevision: current.revision,
-    capabilities: [
-      {
-        capabilityContract: INSCAPE_TEXT_CAPABILITY,
-        requiredFeatures: [],
-        route: { oneofKind: 'local', local: {} },
-      },
-    ],
-  });
-  if (result.outcome === 'conflict') throw new Error(result.reasonCode);
-}
-
-// @nimi-authority: rule.inscape.runtime-ai.r002
 export function InscapeRuntimeSettingsSection({
   scope,
   onOpenModelDrawer,

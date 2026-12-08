@@ -19,9 +19,8 @@ import { SpaceRecovery } from '../../product/settings/space-recovery.tsx';
 import { AgeReviewDialog } from '../../product/privacy/age-review-dialog.tsx';
 import { usePersistedInscapeLocaleSync } from '../../product/settings/language-switch.tsx';
 import { InscapeSettingsProvider } from '../../product/settings/settings-context.tsx';
-import { ensureLocalAIConfig, InscapeRuntimeSettingsSection } from '../ai/inscape-ai-config.tsx';
+import { InscapeRuntimeSettingsSection } from '../ai/inscape-ai-config.tsx';
 import { setInscapeNimiClient } from '../infra/inscape-nimi-client.ts';
-import { describeError, logRendererEvent } from '../infra/renderer-log.ts';
 import { useNimiShell } from '../nimi-shell-context.tsx';
 
 function createPersistenceClient(scope: InscapeStorageScopeSource): PersistenceClient {
@@ -33,7 +32,7 @@ export function ProductArea({ scope }: { readonly scope: NimiAppScope }) {
 }
 
 function ProductAreaWithPersistence({ scope }: { readonly scope: NimiAppScope }) {
-  const { shell, isWeb } = useNimiShell();
+  const { isWeb } = useNimiShell();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -42,21 +41,10 @@ function ProductAreaWithPersistence({ scope }: { readonly scope: NimiAppScope })
 
   useEffect(() => {
     setInscapeNimiClient(scope.client);
-    void ensureLocalAIConfig(scope)
-      .then(() => shell?.refreshSlots())
-      .catch((error) => {
-        if (scope.signal.aborted) return;
-        logRendererEvent({
-          level: 'warn',
-          area: 'ai-config',
-          message: 'action:ensure-local-ai-config-deferred',
-          details: { error: describeError(error) },
-        });
-      });
     return () => {
       setInscapeNimiClient(null);
     };
-  }, [scope, shell]);
+  }, [scope]);
 
   const persistenceClient = useMemo(
     () => createPersistenceClient(() => scopeRef.current),

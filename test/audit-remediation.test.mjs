@@ -389,18 +389,18 @@ test('a completed other-person quarantine cannot revive an in-flight response af
   let finish;
   const ai = createInscapeStoreAiClient(store, undefined, () => ({
     aiConfig: { get: async () => ({ config: { capabilities: [{ capabilityContract: 'text.generate', route: { oneofKind: 'local', local: {} } }] } }) },
-    ai: { text: { generateCandidate: () => new Promise((resolve) => { finish = resolve; }) } },
+    ai: { scenario: { execute: () => new Promise((resolve) => { finish = resolve; }) } },
   }));
   const pending = ai.generate({ mode: 'today-read', user: 'An adult reflection.' });
   await setImmediate();
   assert.equal(typeof finish, 'function');
   assert.equal(await store.getState().quarantineOtherSubject(subjectId, NOW), true);
   assert.equal(store.getState().processingBlocked, false);
-  finish({ text: 'A late synthetic response.' });
+  finish({ output: { type: 'text-generate', items: [{ type: 'text', text: 'A late synthetic response.' }], finishReason: 'stop' }, traceId: 'trace-late' });
   assert.equal((await pending).failure.kind, 'processing_stopped');
   const current = createInscapeStoreAiClient(store, undefined, () => ({
     aiConfig: { get: async () => ({ config: { capabilities: [{ capabilityContract: 'text.generate', route: { oneofKind: 'local', local: {} } }] } }) },
-    ai: { text: { generateCandidate: async () => ({ text: 'A new synthetic response.', finishReason: 'stop', traceId: 'trace-new-source' }) } },
+    ai: { scenario: { execute: async () => ({ output: { type: 'text-generate', items: [{ type: 'text', text: 'A new synthetic response.' }], finishReason: 'stop' }, traceId: 'trace-new-source' }) } },
   }));
   assert.equal((await current.generate({ mode: 'today-read', user: 'An adult reflection.' })).ok, true);
 });

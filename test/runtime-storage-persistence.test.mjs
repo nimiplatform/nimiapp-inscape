@@ -139,3 +139,40 @@ test('RuntimeStoragePersistenceAdapter stops cleanly when connection scope signa
   assert.equal(saveResult.ok, false);
   assert.equal(saveResult.error.kind, 'save_write_failed');
 });
+
+test('RuntimeStoragePersistenceAdapter with live scope getter resumes persistence after reconnect without recreating InscapeStore', async () => {
+  const backend = createMemoryAssets();
+  const controller1 = new AbortController();
+  let activeScope = { client: backend.client, signal: controller1.signal };
+  const adapter = new RuntimeStoragePersistenceAdapter(() => activeScope);
+
+  const store = createInscapeStore(adapter);
+  await store.getState().initialize();
+  assert.equal(await store.getState().completeFirstRun(NOW, 'en'), true);
+  const firstId = await store.getState().addReflectionEntry('Before transient disconnect.', NOW);
+  assert.ok(firstId);
+
+  // Transient disconnect aborts scope1.
+  controller1.abort(new DOMException('Runtime disconnected', 'AbortError'));
+  const pendingEdit = store.getState().editReflectionEntry(firstId, 'During disconnect.', NOW);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(store.getState().saveError, 'persistence_save_write_failed');
+
+  // Reconnect provides a fresh live scope2 while keeping the same InscapeStore mounted.
+  const controller2 = new AbortController();
+  activeScope = { client: backend.client, signal: controller2.signal };
+
+  assert.equal(await store.getState().retrySave(), true);
+  assert.equal(await pendingEdit, true);
+  assert.equal(store.getState().saveError, null);
+  const secondId = await store.getState().addReflectionEntry('After reconnect on scope2.', NOW);
+  assert.ok(secondId);
+
+  const reopened = createInscapeStore(adapter);
+  await reopened.getState().initialize();
+  assert.equal(reopened.getState().status, 'ready');
+  assert.deepEqual(
+    reopened.getState().space.self_subject.reflection_entries.map((entry) => entry.text),
+    ['During disconnect.', 'After reconnect on scope2.'],
+  );
+});

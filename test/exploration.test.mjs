@@ -187,10 +187,17 @@ test('changed, missing or non-local AI routes prevent dispatch, even after a pri
         }),
       },
       ai: {
-        text: {
-          generateCandidate: async () => {
+        scenario: {
+          execute: async () => {
             calls++;
-            return { text: 'test transport response', finishReason: 'stop', traceId: 'trace-local-route' };
+            return {
+              output: {
+                type: 'text-generate',
+                items: [{ type: 'text', text: 'test transport response' }],
+                finishReason: 'stop',
+              },
+              traceId: 'trace-local-route',
+            };
           },
         },
       },

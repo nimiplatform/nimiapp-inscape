@@ -152,9 +152,9 @@
     "explored": "Explored",
     "connectDots": "Let AI connect your recent moments",
     "listening": "Reading this moment from a few new angles…",
-    "listeningNote": "Your local AI is thinking. Take a little moment to pause.",
-    "aiError": "AI could not respond this time.",
-    "aiErrorNote": "Your words are still saved. Open Settings to check your connected local text model, then try again.",
+    "listeningNote": "Reviewing this entry…",
+    "aiError": "This reflection could not be completed.",
+    "aiErrorNote": "Check the local text model using the Nimi button at the edge of the window, then try again.",
     "invalidRead": "The model did not return a complete exploration. This result was not saved.",
     "oneMoment": "The moment you want to bring in",
     "onlyYou": "Your words stay on this device",
@@ -245,9 +245,9 @@
     "conversation": "Finding the words",
     "relationshipGrounding": "We only have your side of the story. Test these possibilities through real conversation.",
     "welcomeEyebrow": "A SPACE TO MEET YOURSELF",
-    "welcomeTitle1": "Wander inward.",
-    "welcomeTitle2": "Meet more of you.",
-    "welcomeDescription": "Your feelings, choices, and relationships hold little clues about you. Take a breath and discover them with Inscape.",
+    "welcomeTitle1": "Trace a feeling,",
+    "welcomeTitle2": "revisit a choice.",
+    "welcomeDescription": "Start with something that happened recently. Save it as a note or use a local model to explore how you responded.",
     "welcomeSmall": "A quiet place for a curious mind.",
     "welcomeStart": "Before we begin",
     "welcomeGateNote": "This is a private exploration space for adults.",
@@ -381,8 +381,8 @@
   },
   "PrivacySettings": {
     "title": "Settings & local data",
-    "description": "Your notes, map and connections are stored in Nimi's private app storage on this PC. You can manage your local text model or clear this Inscape space here.",
-    "descriptionWeb": "On Web, your notes, map and connections are stored in your connected primary PC Runtime. Manage your connection, local text model, or clear this space here.",
+    "description": "Your notes, map and connections are saved on this computer. Review the counts below before clearing this space.",
+    "descriptionWeb": "Your notes, map and connections are on your primary PC. Clearing this space here also deletes those records from that PC.",
     "clear": "Clear local data…",
     "confirmTitle": "Clear this device’s Inscape space?",
     "confirmBody": "All notes, AI readings, your map, connections and adult attestation will be deleted. This cannot be undone in the app; the next visit will start fresh.",
@@ -392,7 +392,9 @@
     "notes_one": "{{count}} note",
     "notes_other": "{{count}} notes",
     "connections_one": "{{count}} connection",
-    "connections_other": "{{count}} connections"
+    "connections_other": "{{count}} connections",
+    "confirmTitleWeb": "Clear the Inscape space on your primary PC?",
+    "clearWeb": "Clear records on the primary PC…"
   },
   "Repair": {
     "close": "Close",
@@ -501,19 +503,5 @@
     "cancel": "Cancel this AI request",
     "correct": "Confirm context and continue",
     "confirmMinor": "Confirm under 18 and stop related analysis"
-  },
-  "Settings": {
-    "openModelSettings": "Check local model settings",
-    "connectionTitle": "Nimi connection & account",
-    "connectionActive": "Connected to your primary Runtime; data and local models stay on your host.",
-    "connectionDisconnected": "Not connected to your primary Runtime. Reconnect to save or explore.",
-    "reconnect": "Reconnect",
-    "localModelTitle": "Local text model",
-    "localModelNote": "Inscape uses only local text models on your host and never falls back to cloud routes.",
-    "chooseLocalModel": "Configure local model",
-    "localModelCurrent": "Active local model: {{model}}",
-    "localModelUnset": "No local text model selected yet. Open the model drawer to choose one.",
-    "localModelOnlyError": "Inscape supports local text models only and cannot switch to a cloud route.",
-    "aiConfigError": "Could not update AI configuration. Check your Nimi connection and try again."
   }
 }

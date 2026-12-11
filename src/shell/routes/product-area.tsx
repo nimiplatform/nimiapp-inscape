@@ -1,6 +1,6 @@
 // Unified Nimi Runtime-storage boot, adult eligibility and the three product faces.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NimiAppScope } from '@nimiplatform/app-shell';
 import { SaveRecovery } from '../../product/components/interaction.tsx';
@@ -18,8 +18,6 @@ import { FirstRunGate } from '../../product/first-run/first-run-gate.tsx';
 import { SpaceRecovery } from '../../product/settings/space-recovery.tsx';
 import { AgeReviewDialog } from '../../product/privacy/age-review-dialog.tsx';
 import { usePersistedInscapeLocaleSync } from '../../product/settings/language-switch.tsx';
-import { InscapeSettingsProvider } from '../../product/settings/settings-context.tsx';
-import { InscapeRuntimeSettingsSection } from '../ai/inscape-ai-config.tsx';
 import { setInscapeNimiClient } from '../infra/inscape-nimi-client.ts';
 import { useNimiShell } from '../nimi-shell-context.tsx';
 
@@ -28,14 +26,6 @@ function createPersistenceClient(scope: InscapeStorageScopeSource): PersistenceC
 }
 
 export function ProductArea({ scope }: { readonly scope: NimiAppScope }) {
-  return <ProductAreaWithPersistence scope={scope} />;
-}
-
-function ProductAreaWithPersistence({ scope }: { readonly scope: NimiAppScope }) {
-  const { isWeb } = useNimiShell();
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
-  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
 
@@ -55,36 +45,21 @@ function ProductAreaWithPersistence({ scope }: { readonly scope: NimiAppScope })
     return scope.client;
   }, [scope]);
 
-  const settingsControls = useMemo(
-    () => ({
-      open: settingsOpen,
-      setOpen: setSettingsOpen,
-      openSettings,
-      isWeb,
-      runtimeSettingsSlot: (
-        <InscapeRuntimeSettingsSection scope={scope} onOpenModelDrawer={closeSettings} />
-      ),
-      accountControlSlot: <nimi-status-pill variant="compact" align="end" />,
-    }),
-    [settingsOpen, openSettings, closeSettings, isWeb, scope],
-  );
-
   return (
-    <InscapeSettingsProvider value={settingsControls}>
-      <InscapeStoreProvider
-        client={persistenceClient}
-        getAiClient={getAiClient}
-        aiSignal={scope.signal}
-      >
-        <InscapeBootGate />
-        <AgeReviewDialog />
-        <SaveRecovery />
-      </InscapeStoreProvider>
-    </InscapeSettingsProvider>
+    <InscapeStoreProvider
+      client={persistenceClient}
+      getAiClient={getAiClient}
+      aiSignal={scope.signal}
+    >
+      <InscapeBootGate />
+      <AgeReviewDialog />
+      <SaveRecovery />
+    </InscapeStoreProvider>
   );
 }
 
 function InscapeBootGate() {
+  const { isWeb } = useNimiShell();
   const { t } = useTranslation();
   const status = useInscapeStore((s) => s.status);
   const processingBlocked = useInscapeStore((s) => s.processingBlocked);
@@ -103,13 +78,13 @@ function InscapeBootGate() {
     return <SpaceRecovery />;
   }
   if (status === 'first-run') {
-    return <FirstRunGate />;
+    return <FirstRunGate isWeb={isWeb} />;
   }
   // @nimi-authority: rule.inscape.data-model.r007
   // Keep unrelated drafts mounted while a confirmed quarantine is being saved.
   return <>
     <div className="inscape-product" hidden={processingBlocked} inert={processingBlocked}>
-      <InscapeShell />
+      <InscapeShell isWeb={isWeb} />
     </div>
     {processingBlocked && <CenteredNote text={t('AgeGate.processingStopped')} />}
   </>;

@@ -36,7 +36,7 @@ Inscape is a private, local-first personality exploration and daily reflection s
 - **Desktop & Hosted Web**:
   - **Desktop**: Launch Inscape from Nimi Home. Your session follows Nimi Home's signed-in account.
   - **Hosted Web**: Open [Inscape on Nimi](https://nimi.ai/apps/inscape) or [inscape.nimi.xyz](https://inscape.nimi.xyz/), sign in with your Nimi account, confirm the source once in Nimi Home on your primary PC, and keep your primary PC's Nimi Home and Runtime online.
-- **Offline Safety**: If your local model is unconfigured, offline, or busy, your notes still save safely; configure a local text model in **Settings & local data** (or Nimi Home) and retry when ready.
+- Use the **Nimi** button at the edge of the window to select a local text model on your primary PC. You can write a note without asking for an AI reflection.
 
 ---
 

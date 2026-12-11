@@ -44,7 +44,6 @@ export function App() {
                 {t('Runtime.retry')}
               </button>
             )}
-            <nimi-status-pill variant="compact" align="end" />
           </div>
           {(snapshot?.issue || error) && (
             <details className="text-left text-xs opacity-60">

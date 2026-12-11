@@ -5,7 +5,6 @@ import {
   type NimiAppScope,
   type NimiAppSessionSnapshot,
   type NimiShellElement,
-  type NimiShellSlotState,
 } from '@nimiplatform/app-shell';
 
 export type InscapeShellState = {
@@ -14,7 +13,6 @@ export type InscapeShellState = {
   readonly snapshot: NimiAppSessionSnapshot | null;
   readonly scope: NimiAppScope | null;
   readonly viewKey: string | null;
-  readonly mainSlot: NimiShellSlotState | null;
   readonly isWeb: boolean;
   readonly error: string | null;
 };
@@ -49,9 +47,6 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
   const [viewKey, setViewKey] = useState<string | null>(() =>
     resolveViewKey(shell?.snapshot ?? null, shell?.scope ?? null),
   );
-  const [mainSlot, setMainSlot] = useState<NimiShellSlotState | null>(
-    () => shell?.getSlotState('main') ?? null,
-  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,7 +66,6 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
         }
         return null;
       });
-      setMainSlot(target.getSlotState('main'));
     };
 
     const onScopeChange = (
@@ -87,9 +81,6 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
         }
         return null;
       });
-      if (activeShell) {
-        setMainSlot(activeShell.getSlotState('main'));
-      }
     };
 
     const onStateChange = (event: CustomEvent<{ readonly snapshot: NimiAppSessionSnapshot }>) => {
@@ -110,14 +101,6 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
       });
     };
 
-    const onSlotChange = (
-      event: CustomEvent<{ readonly slotId: string; readonly slot: NimiShellSlotState }>,
-    ) => {
-      if (event.detail.slotId === 'main') {
-        setMainSlot(event.detail.slot);
-      }
-    };
-
     const attach = (target: NimiShellElement) => {
       if (controller.signal.aborted) return;
       activeShell = target;
@@ -126,7 +109,6 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
       syncFromShell(target);
       target.addEventListener('nimi:scope-change', onScopeChange);
       target.addEventListener('nimi:state-change', onStateChange);
-      target.addEventListener('nimi:slot-change', onSlotChange);
     };
 
     const existing = getNimiShell();
@@ -146,7 +128,6 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
       if (activeShell) {
         activeShell.removeEventListener('nimi:scope-change', onScopeChange);
         activeShell.removeEventListener('nimi:state-change', onStateChange);
-        activeShell.removeEventListener('nimi:slot-change', onSlotChange);
       }
     };
   }, []);
@@ -159,11 +140,10 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
       snapshot,
       scope,
       viewKey,
-      mainSlot,
       isWeb,
       error,
     }),
-    [shell, snapshot, scope, viewKey, mainSlot, isWeb, error],
+    [shell, snapshot, scope, viewKey, isWeb, error],
   );
 
   return <NimiShellContext.Provider value={value}>{children}</NimiShellContext.Provider>;

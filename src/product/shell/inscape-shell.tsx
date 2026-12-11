@@ -18,14 +18,12 @@ import { SelfFace } from '../faces/self-face.tsx';
 import { PersistedLanguageSwitch } from '../settings/language-switch.tsx';
 import { Brand } from '../components/primitives.tsx';
 import { PrivacySettings } from '../settings/privacy-settings.tsx';
-import { useInscapeSettings } from '../settings/settings-context.tsx';
 
 const icons = { today: Compass, relationship: Users, self: Fingerprint };
 
 // @nimi-authority: rule.inscape.product.r007
-export function InscapeShell() {
+export function InscapeShell({ isWeb }: { readonly isWeb: boolean }) {
   const { t } = useTranslation();
-  const settings = useInscapeSettings();
   const [active, setActive] = useState<FaceId>('today');
   const [collapsed, setCollapsed] = useState(false);
   const [archive, setArchive] = useState(false);
@@ -78,7 +76,7 @@ export function InscapeShell() {
             <p>{t('Experience.sidebarThought')}</p>
             <small>{t('Experience.sidebarThoughtNote')}</small>
           </div>
-          <PrivacySettings />
+          <PrivacySettings isWeb={isWeb} />
           <div className="local-status">
             <span className="status-dot" />
             <span>{t('Experience.localSpace')}</span>
@@ -116,9 +114,8 @@ export function InscapeShell() {
           <div className="topbar-right">
             <span className="private-label">
               <LockKeyhole size={12} />
-              {t(settings?.isWeb ? 'Experience.privateWeb' : 'Experience.private')}
+              {t(isWeb ? 'Experience.privateWeb' : 'Experience.private')}
             </span>
-            {settings?.accountControlSlot}
             <PersistedLanguageSwitch />
           </div>
         </header>

@@ -152,9 +152,9 @@
     "explored": "已探索",
     "connectDots": "让 AI 串起最近的片段",
     "listening": "正在换几个角度，读懂这件事…",
-    "listeningNote": "本地 AI 正在思考，你可以先停一小会儿。",
-    "aiError": "这次，AI 暂时没能回应。",
-    "aiErrorNote": "你的文字仍然已保存。请在设置中检查已连接的本地文字模型，再回来重试。",
+    "listeningNote": "正在整理这次记录…",
+    "aiError": "这次解读没有完成",
+    "aiErrorNote": "请用窗口侧边的 Nimi 按钮检查本地文字模型，准备好后再试。",
     "invalidRead": "模型没有返回完整的探索内容，本次结果未保存。",
     "oneMoment": "想带进来的那件事",
     "onlyYou": "文字只留在这台设备",
@@ -245,9 +245,9 @@
     "conversation": "把话说开",
     "relationshipGrounding": "我们只知道你这一侧的故事。把可能的解释带回真实对话中验证。",
     "welcomeEyebrow": "A SPACE TO MEET YOURSELF",
-    "welcomeTitle1": "向内走，",
-    "welcomeTitle2": "遇见更多的自己。",
-    "welcomeDescription": "你的感受、选择和关系里，藏着关于自己的线索。给自己一点时间，和心相一起慢慢发现。",
+    "welcomeTitle1": "记下感受，",
+    "welcomeTitle2": "回看自己的选择。",
+    "welcomeDescription": "从最近的一件事写起。你可以只记一笔，也可以用本地模型探索自己当时的反应。",
     "welcomeSmall": "为好奇的你，留一处安静的地方。",
     "welcomeStart": "在开始之前",
     "welcomeGateNote": "这是一个面向成年人的私密探索空间。",
@@ -381,8 +381,8 @@
   },
   "PrivacySettings": {
     "title": "设置与本机数据",
-    "description": "手记、画像和关系记录保存在本机 Nimi 的应用私有存储中。你可以在这里管理本地文字模型或清除心相空间数据。",
-    "descriptionWeb": "网页版的手记、画像和关系记录保存在你连接的主 PC Runtime 中。你可以在这里管理连接、本地文字模型或清除空间数据。",
+    "description": "手记、画像和关系记录保存在这台电脑的心相空间里。清除前，请核对下方的记录数量。",
+    "descriptionWeb": "手记、画像和关系记录保存在已连接的主电脑上。在这里清除会同时删除主电脑上的这份数据。",
     "clear": "清除本机数据…",
     "confirmTitle": "清除这台设备上的心相空间？",
     "confirmBody": "所有手记、AI 解读、画像、关系记录和成年确认都会被删除。此操作无法在应用内撤销，下次进入时需要重新开始。",
@@ -392,7 +392,9 @@
     "notes_one": "{{count}} 条手记",
     "notes_other": "{{count}} 条手记",
     "connections_one": "{{count}} 段关系",
-    "connections_other": "{{count}} 段关系"
+    "connections_other": "{{count}} 段关系",
+    "confirmTitleWeb": "清除主电脑上的心相空间？",
+    "clearWeb": "清除主电脑上的记录…"
   },
   "Repair": {
     "close": "关闭",
@@ -501,19 +503,5 @@
     "cancel": "取消这次 AI 请求",
     "correct": "确认语境并继续",
     "confirmMinor": "确认未成年并停止相关分析"
-  },
-  "Settings": {
-    "openModelSettings": "检查本地模型设置",
-    "connectionTitle": "Nimi 连接与账号",
-    "connectionActive": "已连接到你的主 Runtime；数据与本地模型都在你的主机上运行。",
-    "connectionDisconnected": "尚未连接主 Runtime，请重连后继续保存或探索。",
-    "reconnect": "重新连接",
-    "localModelTitle": "本地文字模型",
-    "localModelNote": "心相仅使用你主机上的本地文字模型，不会回退或转发至云端。",
-    "chooseLocalModel": "配置本地模型",
-    "localModelCurrent": "当前本地模型：{{model}}",
-    "localModelUnset": "尚未选择本地文字模型，请打开模型抽屉选择。",
-    "localModelOnlyError": "心相仅支持本地文字模型，不允许切换到云端路由。",
-    "aiConfigError": "AI 配置操作未完成，请确认 Nimi 连接可用后重试。"
   }
 }

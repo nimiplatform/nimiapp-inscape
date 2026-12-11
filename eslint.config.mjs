@@ -8,6 +8,7 @@ export default defineConfig([
   ...tseslint.configs.recommended,
   globalIgnores([
     '.nimi/local/**',
+    '.vite/**',
     'dist/**',
     'dist-web/**',
     'node_modules/**',

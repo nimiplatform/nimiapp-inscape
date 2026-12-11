@@ -10,7 +10,6 @@ const entry = readFileSync(new URL('../src/main.tsx', import.meta.url), 'utf8');
 const shellContext = readFileSync(new URL('../src/shell/nimi-shell-context.tsx', import.meta.url), 'utf8');
 const appShell = readFileSync(new URL('../src/shell/App.tsx', import.meta.url), 'utf8');
 const productArea = readFileSync(new URL('../src/shell/routes/product-area.tsx', import.meta.url), 'utf8');
-const aiConfig = readFileSync(new URL('../src/shell/ai/inscape-ai-config.tsx', import.meta.url), 'utf8');
 const aiClient = readFileSync(new URL('../src/shell/ai/inscape-runtime-ai-client.ts', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
 
@@ -56,16 +55,14 @@ test('manifest declares schema_version 2 carriers, local-only main AI slot, and 
 });
 
 test('renderer uses host-injected app-shell elements, unified Runtime storage, and local-only scenario execute', () => {
-  const combined = `${entry}\n${shellContext}\n${appShell}\n${productArea}\n${aiConfig}\n${aiClient}`;
+  const combined = `${entry}\n${shellContext}\n${appShell}\n${productArea}\n${aiClient}`;
   assert.match(shellContext, /from '@nimiplatform\/app-shell'/);
   assert.match(shellContext, /waitForNimiShell/);
   assert.match(shellContext, /getNimiShell/);
-  assert.match(productArea, /<nimi-status-pill\b/);
+  assert.doesNotMatch(combined, /<nimi-(?:status|model)-pill\b/);
+  assert.match(aiClient, /aiConfig\.get\(/);
   assert.match(productArea, /RuntimeStoragePersistenceAdapter/);
   assert.doesNotMatch(productArea, /SqlitePersistenceAdapter/);
-  assert.match(aiConfig, /<nimi-model-pill\s+slot-id="main"/);
-  assert.match(aiConfig, /openModelDrawer\('main'\)/);
-  assert.match(aiConfig, /aiConfig\.(get|overwrite)/);
   assert.match(aiClient, /ai\.scenario\.execute/);
   assert.match(aiClient, /routePolicy:\s*'local-only'/);
   assert.doesNotMatch(combined, /@nimiplatform\/app-shell\/runtime/);

@@ -9,7 +9,7 @@ locales:
   en:
     display_name: Inscape
     summary: A local-first personality exploration and daily reflection space for adults (18+), applying Jungian cognitive functions to self-understanding and relationships.
-  zh:
+  zh-CN:
     display_name: 心相
     summary: 面向成年人的本地性格探索与日常反思工具，用认知功能视角理解自己和关系。
 surface_tone: light

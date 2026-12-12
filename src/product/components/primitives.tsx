@@ -1,5 +1,6 @@
+import { getNimiShell, type NimiShellEvents } from '@nimiplatform/app-shell';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, Check, CheckCheck, Eye, LoaderCircle, X } from 'lucide-react';
@@ -70,14 +71,36 @@ export function LoadingRead() {
 
 export function AiError({ detail, onRetry }: { detail: string; onRetry?: () => void }) {
   const { t } = useTranslation();
+  const [modelUpdated, setModelUpdated] = useState(false);
+  useEffect(() => {
+    const shell = getNimiShell();
+    if (!shell) return;
+    const changed = ({ detail }: NimiShellEvents['nimi:slot-change']) => {
+      if (detail.slotId === 'main') setModelUpdated(detail.slot.posture === 'local-configured');
+    };
+    const reset = () => setModelUpdated(false);
+    shell.addEventListener('nimi:slot-change', changed);
+    shell.addEventListener('nimi:scope-change', reset);
+    return () => {
+      shell.removeEventListener('nimi:slot-change', changed);
+      shell.removeEventListener('nimi:scope-change', reset);
+    };
+  }, []);
   return (
     <div className="ai-error" role="alert">
       <strong>{t('Experience.aiError')}</strong>
-      <p>{t('Experience.aiErrorNote')}</p>
+      <p>{t(modelUpdated ? 'Experience.localModelUpdated' : 'Experience.aiErrorNote')}</p>
       <details>
         <summary>{t('Runtime.technicalDetails')}</summary>
         <p>{detail}</p>
       </details>
+      <button
+        type="button"
+        className="button button-secondary"
+        onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })}
+      >
+        {t('Experience.openLocalModel')}
+      </button>
       {onRetry && (
         <button type="button" className="button button-secondary" onClick={onRetry}>
           {t('Runtime.retry')}

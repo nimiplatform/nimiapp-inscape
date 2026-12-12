@@ -1,16 +1,8 @@
-import type { NimiAppRuntimeClient } from '@nimiplatform/sdk';
+import { getNimiShell, type NimiAppScope } from '@nimiplatform/app-shell';
 
-let inscapeClient: NimiAppRuntimeClient | null = null;
-
-export function setInscapeNimiClient(client: NimiAppRuntimeClient | null): void {
-  inscapeClient = client;
-}
-
-export function hasInscapeNimiClient(): boolean {
-  return inscapeClient !== null;
-}
-
-export function getInscapeNimiClient(): NimiAppRuntimeClient {
-  if (!inscapeClient) throw new Error('Inscape Runtime access is unavailable.');
-  return inscapeClient;
+export function getInscapeNimiClient(): NimiAppScope['client'] {
+  const scope = getNimiShell()?.scope;
+  if (!scope) throw new Error('Inscape Runtime access is unavailable.');
+  scope.signal.throwIfAborted();
+  return scope.client;
 }

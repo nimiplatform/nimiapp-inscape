@@ -1,14 +1,11 @@
 {
   "Runtime": {
-    "unavailableTitle": "Nimi Runtime 暂不可用",
-    "unavailableBody": "请勿关闭当前窗口，检查 Nimi Desktop 状态后在当前宿主窗口重试。",
-    "accountRequiredTitle": "请在 Nimi Desktop 中继续",
-    "accountRequiredBody": "账号与访问管理均由 Nimi Desktop 处理；心相不会接触你的登录凭据。",
     "retry": "重试",
     "technicalDetails": "技术详情"
   },
   "Shell": {
-    "loading": "加载中…"
+    "loading": "加载中…",
+    "startFailed": "心相未能启动。请重新加载后再试。"
   },
   "Language": {
     "ariaLabel": "界面语言",
@@ -154,7 +151,7 @@
     "listening": "正在换几个角度，读懂这件事…",
     "listeningNote": "正在整理这次记录…",
     "aiError": "这次解读没有完成",
-    "aiErrorNote": "请用窗口侧边的 Nimi 按钮检查本地文字模型，准备好后再试。",
+    "aiErrorNote": "心相只使用本地文字模型。请检查模型是否可用，然后重试。",
     "invalidRead": "模型没有返回完整的探索内容，本次结果未保存。",
     "oneMoment": "想带进来的那件事",
     "onlyYou": "文字只留在这台设备",
@@ -275,7 +272,9 @@
     "invalidRewrite": "这次未能生成三条完整草稿，你的原文仍保留在这里。",
     "copyThisDraft": "复制这一条",
     "connectionCount_one": "{{count}} 段共同经历",
-    "connectionCount_other": "{{count}} 段共同经历"
+    "connectionCount_other": "{{count}} 段共同经历",
+    "localModelUpdated": "本地模型已更新，你可以用原来的内容重试。",
+    "openLocalModel": "检查本地模型"
   },
   "Functions": {
     "Ni": {

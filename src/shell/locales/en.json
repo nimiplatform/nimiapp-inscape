@@ -1,14 +1,11 @@
 {
   "Runtime": {
-    "unavailableTitle": "Nimi Runtime is unavailable",
-    "unavailableBody": "Keep this window open, check Nimi Desktop, and retry in this same session.",
-    "accountRequiredTitle": "Open Nimi Desktop to continue",
-    "accountRequiredBody": "Sign-in and account access are handled in Nimi Desktop. Inscape never touches your credentials.",
     "retry": "Retry",
     "technicalDetails": "Technical details"
   },
   "Shell": {
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "startFailed": "Inscape could not start. Reload the app to try again."
   },
   "Language": {
     "ariaLabel": "Interface language",
@@ -154,7 +151,7 @@
     "listening": "Reading this moment from a few new angles…",
     "listeningNote": "Reviewing this entry…",
     "aiError": "This reflection could not be completed.",
-    "aiErrorNote": "Check the local text model using the Nimi button at the edge of the window, then try again.",
+    "aiErrorNote": "Inscape uses a local writing model. Check that it is available, then try again.",
     "invalidRead": "The model did not return a complete exploration. This result was not saved.",
     "oneMoment": "The moment you want to bring in",
     "onlyYou": "Your words stay on this device",
@@ -275,7 +272,9 @@
     "invalidRewrite": "Could not generate all three drafts this time. Your original message is still here—please try again.",
     "copyThisDraft": "Copy this draft",
     "connectionCount_one": "{{count}} shared moment",
-    "connectionCount_other": "{{count}} shared moments"
+    "connectionCount_other": "{{count}} shared moments",
+    "localModelUpdated": "Your local model has changed. You can retry with the same draft.",
+    "openLocalModel": "Check local model"
   },
   "Functions": {
     "Ni": {

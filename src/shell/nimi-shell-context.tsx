@@ -1,158 +1,56 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  getNimiShell,
-  waitForNimiShell,
-  type NimiAppScope,
-  type NimiAppSessionSnapshot,
-  type NimiShellElement,
-} from '@nimiplatform/app-shell';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { getNimiShell, waitForNimiShell, type NimiAppScope, type NimiShellElement } from '@nimiplatform/app-shell';
 
-export type InscapeShellState = {
-  readonly shell: NimiShellElement | null;
-  readonly ready: boolean;
-  readonly snapshot: NimiAppSessionSnapshot | null;
+type InscapeShellState = {
   readonly scope: NimiAppScope | null;
   readonly viewKey: string | null;
   readonly isWeb: boolean;
   readonly error: string | null;
 };
 
+const initial: InscapeShellState = { scope: null, viewKey: null, isWeb: false, error: null };
 const NimiShellContext = createContext<InscapeShellState | null>(null);
 
-function detectWebCarrier(shell: NimiShellElement | null): boolean {
-  if (!shell) return false;
-  const carrier = shell.bootstrap.carrier;
-  if (carrier === 'hosted-web') return true;
-  if (carrier === 'managed-web' || carrier === 'native') return false;
-  if (shell.session?.account.kind === 'app-session') return true;
-  return Boolean(shell.bootstrap.clientId);
-}
-
-function resolveViewKey(
-  snapshot: NimiAppSessionSnapshot | null,
-  scope: NimiAppScope | null,
-): string | null {
-  return snapshot?.webView?.viewKey ?? scope?.viewKey ?? null;
+function readView(shell: NimiShellElement, previous: InscapeShellState): InscapeShellState {
+  const snapshot = shell.snapshot;
+  if (snapshot.pendingRevocation || snapshot.identity.status !== 'signed-in') return initial;
+  const web = snapshot.webView;
+  const scope = shell.scope;
+  const viewKey = web?.viewKey ?? scope?.viewKey ?? null;
+  if (!viewKey) return initial;
+  // During a retained disconnect the old signal is aborted. It keeps the store
+  // mounted while preventing both storage writes and new AI requests.
+  if (!scope && web && previous.viewKey === web.viewKey) return previous;
+  return { scope, viewKey, isWeb: web !== null, error: null };
 }
 
 export function NimiShellProvider({ children }: { readonly children: ReactNode }) {
-  const [shell, setShell] = useState<NimiShellElement | null>(() => {
-    const existing = getNimiShell();
-    return existing?.ready ? existing : null;
-  });
-  const [snapshot, setSnapshot] = useState<NimiAppSessionSnapshot | null>(
-    () => shell?.snapshot ?? null,
-  );
-  const [scope, setScope] = useState<NimiAppScope | null>(() => shell?.scope ?? null);
-  const [viewKey, setViewKey] = useState<string | null>(() =>
-    resolveViewKey(shell?.snapshot ?? null, shell?.scope ?? null),
-  );
-  const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState(initial);
 
   useEffect(() => {
     const controller = new AbortController();
-    let activeShell: NimiShellElement | null = null;
-
-    const syncFromShell = (target: NimiShellElement) => {
-      const nextSnapshot = target.snapshot;
-      const nextScope = target.scope;
-      const nextViewKey = resolveViewKey(nextSnapshot, nextScope);
-      setSnapshot(nextSnapshot);
-      setViewKey(nextViewKey);
-      setScope((previous) => {
-        if (nextScope) return nextScope;
-        if (nextViewKey && previous && nextSnapshot.webView?.viewKey === nextViewKey) {
-          return previous;
-        }
-        return null;
-      });
+    const { signal } = controller;
+    const attach = (shell: NimiShellElement) => {
+      if (signal.aborted) return;
+      const sync = () => setView(previous => readView(shell, previous));
+      shell.addEventListener('nimi:state-change', sync, { signal });
+      shell.addEventListener('nimi:scope-change', sync, { signal });
+      shell.addEventListener('nimi:revoked', () => setView(initial), { signal });
+      sync();
     };
-
-    const onScopeChange = (
-      event: CustomEvent<{ readonly scope: NimiAppScope | null; readonly viewKey: string | null }>,
-    ) => {
-      const nextScope = event.detail.scope;
-      const nextViewKey = event.detail.viewKey;
-      setViewKey(nextViewKey);
-      setScope((previous) => {
-        if (nextScope) return nextScope;
-        if (nextViewKey && previous && activeShell?.snapshot.webView?.viewKey === nextViewKey) {
-          return previous;
-        }
-        return null;
-      });
-    };
-
-    const onStateChange = (event: CustomEvent<{ readonly snapshot: NimiAppSessionSnapshot }>) => {
-      const nextSnapshot = event.detail.snapshot;
-      const nextScope =
-        nextSnapshot.runtime.status === 'connected'
-          ? nextSnapshot.runtime.scope
-          : nextSnapshot.webView?.scope ?? null;
-      const nextViewKey = resolveViewKey(nextSnapshot, nextScope);
-      setSnapshot(nextSnapshot);
-      setViewKey(nextViewKey);
-      setScope((previous) => {
-        if (nextScope) return nextScope;
-        if (nextViewKey && previous && nextSnapshot.webView?.viewKey === nextViewKey) {
-          return previous;
-        }
-        return null;
-      });
-    };
-
-    const attach = (target: NimiShellElement) => {
-      if (controller.signal.aborted) return;
-      activeShell = target;
-      setShell(target);
-      setError(null);
-      syncFromShell(target);
-      target.addEventListener('nimi:scope-change', onScopeChange);
-      target.addEventListener('nimi:state-change', onStateChange);
-    };
-
-    const existing = getNimiShell();
-    if (existing?.ready) {
-      attach(existing);
-    } else {
-      void waitForNimiShell({ signal: controller.signal })
-        .then(attach)
-        .catch((err) => {
-          if (controller.signal.aborted) return;
-          setError(err instanceof Error ? err.message : String(err));
-        });
-    }
-
-    return () => {
-      controller.abort();
-      if (activeShell) {
-        activeShell.removeEventListener('nimi:scope-change', onScopeChange);
-        activeShell.removeEventListener('nimi:state-change', onStateChange);
-      }
-    };
+    const shell = getNimiShell();
+    if (shell?.ready) attach(shell);
+    else void waitForNimiShell({ signal }).then(attach).catch((error: unknown) => {
+      if (!signal.aborted) setView({ ...initial, error: error instanceof Error ? error.message : String(error) });
+    });
+    return () => controller.abort();
   }, []);
 
-  const isWeb = detectWebCarrier(shell);
-  const value = useMemo<InscapeShellState>(
-    () => ({
-      shell,
-      ready: shell !== null,
-      snapshot,
-      scope,
-      viewKey,
-      isWeb,
-      error,
-    }),
-    [shell, snapshot, scope, viewKey, isWeb, error],
-  );
-
-  return <NimiShellContext.Provider value={value}>{children}</NimiShellContext.Provider>;
+  return <NimiShellContext.Provider value={view}>{children}</NimiShellContext.Provider>;
 }
 
 export function useNimiShell(): InscapeShellState {
   const value = useContext(NimiShellContext);
-  if (!value) {
-    throw new Error('useNimiShell must be used inside NimiShellProvider');
-  }
+  if (!value) throw new Error('useNimiShell must be used inside NimiShellProvider');
   return value;
 }

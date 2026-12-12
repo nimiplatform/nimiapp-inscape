@@ -62,6 +62,32 @@ test('AI client maps product text requests to one bounded local-only scenario ex
   assert.equal(capturedOptions.routePolicy, 'local-only');
 });
 
+test('rechecks the main slot on retry and never executes a non-local choice', async () => {
+  const reads = [];
+  const submissions = [];
+  let route = 'cloud';
+  const app = createInscapeRuntimeAiClient({
+    beforeGenerate: async () => true, getAgeContext: () => null, canProcess: () => true,
+    getClient: () => ({
+      aiConfig: { get: async ({ slotId }) => {
+        reads.push(slotId);
+        return { config: { capabilities: [{ capabilityContract: 'text.generate', route: { oneofKind: route } }] } };
+      } },
+      ai: { scenario: { execute: async (_, options) => {
+        submissions.push([options.selection.slotId, options.routePolicy]);
+        return textGenerateResponse('A local reflection');
+      } } },
+    }),
+  });
+  const draft = { mode: 'reflection-resonance', user: 'A draft to keep.' };
+  assert.equal((await app.generate(draft)).failure.kind, 'scheduling_denied');
+  assert.deepEqual(submissions, []);
+  route = 'local';
+  assert.equal((await app.generate(draft)).ok, true);
+  assert.deepEqual(reads, ['main', 'main']);
+  assert.deepEqual(submissions, [['main', 'local-only']]);
+});
+
 test('AI client fails closed when protected Runtime access rejects', async () => {
   const client = createInscapeRuntimeAiClient({
     beforeGenerate: async () => true,

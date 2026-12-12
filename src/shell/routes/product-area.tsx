@@ -18,7 +18,6 @@ import { FirstRunGate } from '../../product/first-run/first-run-gate.tsx';
 import { SpaceRecovery } from '../../product/settings/space-recovery.tsx';
 import { AgeReviewDialog } from '../../product/privacy/age-review-dialog.tsx';
 import { usePersistedInscapeLocaleSync } from '../../product/settings/language-switch.tsx';
-import { setInscapeNimiClient } from '../infra/inscape-nimi-client.ts';
 import { useNimiShell } from '../nimi-shell-context.tsx';
 
 function createPersistenceClient(scope: InscapeStorageScopeSource): PersistenceClient {
@@ -28,13 +27,6 @@ function createPersistenceClient(scope: InscapeStorageScopeSource): PersistenceC
 export function ProductArea({ scope }: { readonly scope: NimiAppScope }) {
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
-
-  useEffect(() => {
-    setInscapeNimiClient(scope.client);
-    return () => {
-      setInscapeNimiClient(null);
-    };
-  }, [scope]);
 
   const persistenceClient = useMemo(
     () => createPersistenceClient(() => scopeRef.current),

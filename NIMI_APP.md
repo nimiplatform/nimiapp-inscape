@@ -1,6 +1,6 @@
 # Inscape User Guide
 
-Inscape is a private, local-first personality exploration and daily reflection space for adults (18+). Drawing on Jungian cognitive functions (Ni, Ne, Si, Se, Ti, Te, Fi, Fe), it helps you examine feelings, navigate choices, and understand adult relationships without locking you into a rigid four-letter label.
+Write about a moment from your day or a decision you are weighing. Inscape offers adults (18+) eight perspectives drawn from Jungian cognitive functions. You can keep an entry private as a note or ask for a local interpretation.
 
 ---
 

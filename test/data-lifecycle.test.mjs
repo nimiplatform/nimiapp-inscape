@@ -30,6 +30,50 @@ async function setup() {
   return { client, backend, store };
 }
 
+test('cancelling a failed first-run save keeps the workspace closed on reload', async () => {
+  const { client, backend } = createRuntimeStorageFixture();
+  const store = createInscapeStore(client);
+  await store.getState().initialize();
+  backend.setFailWritePath(INSCAPE_SPACE_STORAGE_PATH);
+
+  const pending = store.getState().completeFirstRun(NOW, 'zh');
+  await setImmediate();
+  assert.equal(store.getState().status, 'first-run');
+  assert.equal(store.getState().space, null);
+  assert.equal(store.getState().saveError, 'persistence_save_write_failed');
+  store.getState().cancelSave();
+  assert.equal(await pending, false);
+
+  backend.setFailWritePath(null);
+  assert.equal(await store.getState().retrySave(), false);
+  const reopened = createInscapeStore(client);
+  await reopened.getState().initialize();
+  assert.equal(reopened.getState().status, 'first-run');
+  assert.equal(reopened.getState().space, null);
+});
+
+test('retrying first-run confirmation restores the same workspace and language after reload', async () => {
+  const { client, backend } = createRuntimeStorageFixture();
+  const store = createInscapeStore(client);
+  await store.getState().initialize();
+  backend.setFailWritePath(INSCAPE_SPACE_STORAGE_PATH);
+  const pending = store.getState().completeFirstRun(NOW, 'zh');
+  await setImmediate();
+
+  backend.setFailWritePath(null);
+  assert.equal(await store.getState().retrySave(), true);
+  assert.equal(await pending, true);
+  const subjectId = store.getState().space.self_subject.id;
+  assert.equal(await store.getState().setLocale('en', NOW), true);
+
+  const reopened = createInscapeStore(client);
+  await reopened.getState().initialize();
+  assert.equal(reopened.getState().status, 'ready');
+  assert.equal(await reopened.getState().completeFirstRun(NOW, 'zh'), false);
+  assert.equal(reopened.getState().space.self_subject.id, subjectId);
+  assert.equal(reopened.getState().space.settings.locale, 'en');
+});
+
 test(
   'a storage write failure preserves the live store and retry completes one original save before queued changes',
   { timeout: 15000 },

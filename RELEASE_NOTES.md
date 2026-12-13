@@ -1,3 +1,8 @@
+## 0.1.10
+
+- Open Nimi Center from a reflection to choose a local text model without leaving the draft.
+- Inscape settings keep profile consent, private records and deletion controls together.
+
 ## 0.1.9 · Shared managed-web desktop carrier & bilingual storefront
 
 - Migrated Desktop distribution to the shared Nimi Managed Web Desktop Carrier (`managed-web-pnpm-vite`, `desktop-universal`) on App Tools `^0.16.0-rc.13`, removing the standalone Electron binary and local SQLite host.

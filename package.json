@@ -22,7 +22,7 @@
     "build": "pnpm run typecheck && pnpm run build:renderer",
     "lint": "pnpm run typecheck && eslint . --max-warnings 0",
     "test": "node --test test/*.test.mjs",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run lint && pnpm run check:redlines && pnpm run check:i18n",
+    "check": "pnpm run lint && pnpm run test && pnpm run check:redlines && pnpm run check:i18n",
     "validate": "nimi-app check",
     "check:redlines": "node scripts/check-redlines.mjs",
     "check:i18n": "pnpm run i18n:check && pnpm run i18n:audit",

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, HeartHandshake, Sparkles } from 'lucide-react';
 import { useInscapeStore, useInscapeAiClient } from '../state/inscape-store-provider.tsx';
+import { shouldShowInscapeAiError } from '../../shell/ai/inscape-runtime-ai-client.ts';
 import { analyzeDyad } from './dyad-analysis.ts';
 import { buildDyadInsightPrompt, dyadHeadline } from './dyad-prompts.ts';
 import { buildInferTypePrompt } from './infer-type.ts';
@@ -75,7 +76,7 @@ export function DyadInsight({
       const result = await client.generate(buildInferTypePrompt(evidence, locale));
       setLoadingAi(false);
       if (!result.ok) {
-        if (result.failure.kind !== 'processing_stopped') setError(result.failure.detail);
+        if (shouldShowInscapeAiError(result.failure.kind)) setError(result.failure.detail);
         return;
       }
       const parsed = parseInferredType(result.text);
@@ -125,7 +126,7 @@ export function DyadInsight({
           other_reference_type: otherType,
           refusal: null,
         });
-      else if (result.failure.kind !== 'processing_stopped') setError(result.failure.detail);
+      else if (shouldShowInscapeAiError(result.failure.kind)) setError(result.failure.detail);
     } finally {
       setWorking(false);
       setLoadingAi(false);

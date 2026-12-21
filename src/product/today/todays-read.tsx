@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
 import { useInscapeStore, useInscapeAiClient } from '../state/inscape-store-provider.tsx';
+import { shouldShowInscapeAiError } from '../../shell/ai/inscape-runtime-ai-client.ts';
 import { buildTodaysReadPrompt } from './today-prompts.ts';
 import { AiError, LoadingRead, ReadFeedback } from '../components/primitives.tsx';
 import { ReadingHistory, useReadingHistory } from '../components/reading-history.tsx';
@@ -38,7 +39,7 @@ export function TodaysRead() {
           refusal: null,
           other_reference_type: null,
         });
-      else if (result.failure.kind !== 'processing_stopped') setError(result.failure.detail);
+      else if (shouldShowInscapeAiError(result.failure.kind)) setError(result.failure.detail);
     } finally {
       setWorking(false);
       setLoadingAi(false);

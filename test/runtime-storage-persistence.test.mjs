@@ -176,3 +176,31 @@ test('RuntimeStoragePersistenceAdapter with live scope getter resumes persistenc
     ['During disconnect.', 'After reconnect on scope2.'],
   );
 });
+
+test('RuntimeStoragePersistenceAdapter recognizes carrier-neutral SDK storage not-found errors', async () => {
+  for (const error of [
+    Object.assign(new Error('gRPC not found'), { reasonCode: 'RUNTIME_GRPC_NOT_FOUND' }),
+    Object.assign(new Error('gRPC code 5'), { grpcCode: 5 }),
+    Object.assign(new Error('nested'), { envelope: { reasonCode: 'APP_STORAGE_ENTRY_NOT_FOUND' } }),
+  ]) {
+    const controller = new AbortController();
+    const adapter = new RuntimeStoragePersistenceAdapter({
+      signal: controller.signal,
+      client: {
+        storage: {
+          assets: {
+            async read() {
+              throw error;
+            },
+            async write() {},
+            async remove() {
+              throw error;
+            },
+          },
+        },
+      },
+    });
+    assert.deepEqual(await adapter.load(), { ok: true, snapshot: null });
+    assert.deepEqual(await adapter.clear(), { ok: true });
+  }
+});

@@ -22,6 +22,7 @@ import {
 import type { FourLetterType } from '../../domain/typology.ts';
 import { DEFAULT_INSCAPE_LOCALE } from '../../domain/locale.ts';
 import { useInscapeStore, useInscapeAiClient } from '../state/inscape-store-provider.tsx';
+import { shouldShowInscapeAiError } from '../../shell/ai/inscape-runtime-ai-client.ts';
 import { ConfirmDialog, Tabs, ChoiceGroup, useLeaveGuard } from '../components/interaction.tsx';
 import { TextEditorDialog } from '../components/record-editors.tsx';
 import { projectReflectionCalibration } from '../inference/derive-profile.ts';
@@ -185,7 +186,7 @@ export function ExplorationSession({
       );
       setLoadingAi(false);
       if (!result.ok) {
-        if (result.failure.kind !== 'processing_stopped') setError(result.failure.detail);
+        if (shouldShowInscapeAiError(result.failure.kind)) setError(result.failure.detail);
         return;
       }
       const parsed = parseExplorationRead(result.text, mode);
@@ -244,7 +245,7 @@ export function ExplorationSession({
       );
       setLoadingAi(false);
       if (!result.ok) {
-        if (result.failure.kind !== 'processing_stopped') setError(result.failure.detail);
+        if (shouldShowInscapeAiError(result.failure.kind)) setError(result.failure.detail);
         return;
       }
       const parsed = parsePosteriorUpdateProposal(result.text);

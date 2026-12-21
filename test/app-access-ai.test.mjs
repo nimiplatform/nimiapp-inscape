@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInscapeRuntimeAiClient } from '../src/shell/ai/inscape-runtime-ai-client.ts';
+import {
+  createInscapeRuntimeAiClient,
+  shouldShowInscapeAiError,
+} from '../src/shell/ai/inscape-runtime-ai-client.ts';
 
 function textGenerateResponse(text, finishReason = 'stop', traceId = 'trace-1') {
   return {
@@ -240,3 +243,99 @@ for (const [finishReason, kind] of [['length', 'incomplete_output'], ['content-f
     assert.equal(result.failure.kind, kind);
   });
 }
+
+test('on-demand ensureRuntime prompts Nimi Center when disconnected or local slot is unset without showing a redundant error', async () => {
+  let ensureCalls = 0;
+  const aborted = new AbortController();
+  aborted.abort(new DOMException('Transient disconnect', 'AbortError'));
+  const client = createInscapeRuntimeAiClient({
+    canProcess: () => true,
+    beforeGenerate: async () => true,
+    getAgeContext: () => null,
+    signal: aborted.signal,
+    ensureRuntime: async () => {
+      ensureCalls += 1;
+      return { ok: false, reason: ensureCalls === 1 ? 'disconnected' : 'slot-unconfigured', prompted: true };
+    },
+    getClient: () => {
+      throw new Error('must not bypass ensureRuntime');
+    },
+  });
+
+  const disconnected = await client.generate({ mode: 'reflection-resonance', user: 'Unsent draft.' });
+  assert.equal(disconnected.ok, false);
+  assert.equal(disconnected.failure.kind, 'connection_required');
+  assert.equal(shouldShowInscapeAiError(disconnected.failure.kind), false);
+
+  const unconfigured = await client.generate({ mode: 'reflection-resonance', user: 'Unsent draft.' });
+  assert.equal(unconfigured.ok, false);
+  assert.equal(unconfigured.failure.kind, 'connection_required');
+  assert.equal(ensureCalls, 2);
+});
+
+test('strict local-only route check still blocks cloud routes even after ensureRuntime returns a live scope', async () => {
+  let executeCalls = 0;
+  const live = new AbortController();
+  const client = createInscapeRuntimeAiClient({
+    canProcess: () => true,
+    beforeGenerate: async () => true,
+    getAgeContext: () => null,
+    ensureRuntime: async () => ({
+      ok: true,
+      scope: {
+        signal: live.signal,
+        client: {
+          aiConfig: {
+            get: async () => ({
+              config: {
+                capabilities: [{ capabilityContract: 'text.generate', route: { oneofKind: 'cloud' } }],
+              },
+            }),
+          },
+          ai: {
+            scenario: {
+              execute: async () => {
+                executeCalls += 1;
+                return textGenerateResponse('must never run on cloud');
+              },
+            },
+          },
+        },
+      },
+    }),
+  });
+
+  const result = await client.generate({ mode: 'today-read', user: 'Keep local only.' });
+  assert.equal(result.ok, false);
+  assert.equal(result.failure.kind, 'scheduling_denied');
+  assert.equal(shouldShowInscapeAiError(result.failure.kind), true);
+  assert.equal(executeCalls, 0);
+});
+
+test('unprompted slot-blocked and cancelled source review respect boundary ordering with ensureRuntime', async () => {
+  let ensureCalled = false;
+  const cancelled = createInscapeRuntimeAiClient({
+    canProcess: () => true,
+    beforeGenerate: async () => false,
+    getAgeContext: () => null,
+    ensureRuntime: async () => {
+      ensureCalled = true;
+      return { ok: false, reason: 'disconnected', prompted: true };
+    },
+  });
+  const cancelledResult = await cancelled.generate({ mode: 'today-read', user: 'Review cancelled.' });
+  assert.equal(cancelledResult.ok, false);
+  assert.equal(cancelledResult.failure.kind, 'processing_stopped');
+  assert.equal(ensureCalled, false);
+
+  const blocked = createInscapeRuntimeAiClient({
+    canProcess: () => true,
+    beforeGenerate: async () => true,
+    getAgeContext: () => null,
+    ensureRuntime: async () => ({ ok: false, reason: 'slot-blocked', prompted: false }),
+  });
+  const blockedResult = await blocked.generate({ mode: 'today-read', user: 'Blocked local slot.' });
+  assert.equal(blockedResult.ok, false);
+  assert.equal(blockedResult.failure.kind, 'scheduling_denied');
+  assert.equal(shouldShowInscapeAiError(blockedResult.failure.kind), true);
+});

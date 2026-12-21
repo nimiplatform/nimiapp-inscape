@@ -1,4 +1,4 @@
-import { getNimiShell, type NimiShellEvents } from '@nimiplatform/app-shell';
+import { getNimiShell, isNimiSlotReady, type NimiShellEvents } from '@nimiplatform/app-shell';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
@@ -76,7 +76,9 @@ export function AiError({ detail, onRetry }: { detail: string; onRetry?: () => v
     const shell = getNimiShell();
     if (!shell) return;
     const changed = ({ detail }: NimiShellEvents['nimi:slot-change']) => {
-      if (detail.slotId === 'main') setModelUpdated(detail.slot.posture === 'local-configured');
+      if (detail.slotId === 'main') {
+        setModelUpdated(isNimiSlotReady(detail.slot) && detail.slot.posture === 'local-configured');
+      }
     };
     const reset = () => setModelUpdated(false);
     shell.addEventListener('nimi:slot-change', changed);

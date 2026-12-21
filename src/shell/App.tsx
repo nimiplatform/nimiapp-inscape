@@ -2,11 +2,12 @@ import { useTranslation } from 'react-i18next';
 import { AmbientBackground } from '@nimiplatform/kit/ui';
 import { ShellLayout } from './app-shell/shell-layout.js';
 import { useNimiShell } from './nimi-shell-context.js';
+import { inscapeMountKey } from './nimi-shell-state.ts';
 import { ProductArea } from './routes/product-area.js';
 
 export function App() {
   const { t } = useTranslation();
-  const { scope, viewKey, error } = useNimiShell();
+  const { scope, viewKey, accountId, error } = useNimiShell();
   if (!scope || !viewKey) {
     return (
       <AmbientBackground variant="mesh" className="flex h-screen w-screen items-center justify-center">
@@ -24,7 +25,7 @@ export function App() {
   }
   return (
     <ShellLayout>
-      <ProductArea key={viewKey} scope={scope} />
+      <ProductArea key={inscapeMountKey(accountId, viewKey)} scope={scope} />
     </ShellLayout>
   );
 }

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { NimiAppScope } from '@nimiplatform/app-shell';
+import { requireNimiRuntime, type NimiAppScope } from '@nimiplatform/app-shell';
 import { SaveRecovery } from '../../product/components/interaction.tsx';
+import { INSCAPE_MAIN_SLOT_ID } from '../ai/inscape-runtime-ai-client.ts';
 import {
   RuntimeStoragePersistenceAdapter,
   type InscapeStorageScopeSource,
@@ -36,11 +37,16 @@ export function ProductArea({ scope }: { readonly scope: NimiAppScope }) {
     scope.signal.throwIfAborted();
     return scope.client;
   }, [scope]);
+  const ensureAiRuntime = useCallback(
+    () => requireNimiRuntime({ action: 'ai', slotId: INSCAPE_MAIN_SLOT_ID }),
+    [],
+  );
 
   return (
     <InscapeStoreProvider
       client={persistenceClient}
       getAiClient={getAiClient}
+      ensureAiRuntime={ensureAiRuntime}
       aiSignal={scope.signal}
     >
       <InscapeBootGate />

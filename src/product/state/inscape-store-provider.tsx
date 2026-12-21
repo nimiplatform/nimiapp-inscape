@@ -15,17 +15,20 @@ import type { InscapeRuntimeAiClientOptions } from '../../shell/ai/inscape-runti
 const InscapeStoreContext = createContext<InscapeStore | null>(null);
 const InscapeAiRuntimeContext = createContext<{
   readonly getClient?: InscapeRuntimeAiClientOptions['getClient'];
+  readonly ensureRuntime?: InscapeRuntimeAiClientOptions['ensureRuntime'];
   readonly signal?: AbortSignal;
 }>({});
 
 export function InscapeStoreProvider({
   client,
   getAiClient,
+  ensureAiRuntime,
   aiSignal,
   children,
 }: {
   client: PersistenceClient;
   getAiClient?: InscapeRuntimeAiClientOptions['getClient'];
+  ensureAiRuntime?: InscapeRuntimeAiClientOptions['ensureRuntime'];
   aiSignal?: AbortSignal;
   children: ReactNode;
 }) {
@@ -44,8 +47,8 @@ export function InscapeStoreProvider({
     storeRef.current = createInscapeStore(liveClient);
   }
   const aiRuntime = useMemo(
-    () => ({ getClient: getAiClient, signal: aiSignal }),
-    [getAiClient, aiSignal],
+    () => ({ getClient: getAiClient, ensureRuntime: ensureAiRuntime, signal: aiSignal }),
+    [getAiClient, ensureAiRuntime, aiSignal],
   );
   return (
     <InscapeStoreContext.Provider value={storeRef.current}>
@@ -68,11 +71,11 @@ export function useInscapeStore<T>(selector: (state: InscapeStoreState) => T): T
 export function useInscapeAiClient(relationshipId?: string) {
   const store = useContext(InscapeStoreContext);
   if (!store) throw new Error('Inscape AI requires its product store.');
-  const { getClient, signal } = useContext(InscapeAiRuntimeContext);
+  const { getClient, ensureRuntime, signal } = useContext(InscapeAiRuntimeContext);
   const createdAt = useStore(store, (state) => state.space?.created_at);
   const quarantine = useStore(store, (state) => state.pendingQuarantine?.quarantine ?? state.space?.quarantine);
   return useMemo(
-    () => createInscapeStoreAiClient(store, relationshipId, getClient, signal),
-    [store, createdAt, quarantine, relationshipId, getClient, signal],
+    () => createInscapeStoreAiClient(store, relationshipId, getClient, signal, ensureRuntime),
+    [store, createdAt, quarantine, relationshipId, getClient, ensureRuntime, signal],
   );
 }

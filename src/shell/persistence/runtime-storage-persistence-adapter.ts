@@ -1,4 +1,5 @@
 import type { NimiAppScope } from '@nimiplatform/app-shell';
+import { isNimiStorageNotFoundError } from '@nimiplatform/sdk/app';
 import { validateInscapeSpace } from '../../contracts/inscape-space-validator.ts';
 import type { InscapeSpace } from '../../domain/inscape-space.ts';
 import type {
@@ -26,14 +27,10 @@ type StorageErrorLike = {
 };
 
 function isNotFoundError(error: unknown): boolean {
+  if (isNimiStorageNotFoundError(error)) return true;
   if (!error || typeof error !== 'object') return false;
   const candidate = error as StorageErrorLike;
-  return (
-    candidate.code === 'not-found' ||
-    candidate.reasonCode === 'APP_STORAGE_ENTRY_NOT_FOUND' ||
-    candidate.reasonCode === 'APP_ASSET_NOT_FOUND' ||
-    candidate.reasonCode === 'NOT_FOUND'
-  );
+  return candidate.reasonCode === 'APP_ASSET_NOT_FOUND';
 }
 
 function errorMessage(cause: unknown): string {

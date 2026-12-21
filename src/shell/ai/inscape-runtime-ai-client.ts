@@ -14,6 +14,7 @@ export type InscapeTextRequest = {
 };
 export type InscapeTextFailureKind =
   | 'runtime_unavailable'
+  | 'connection_required'
   | 'scheduling_denied'
   | 'empty_output'
   | 'incomplete_output'
@@ -24,8 +25,23 @@ export type InscapeTextResult =
   | { ok: true; text: string }
   | { ok: false; failure: { kind: InscapeTextFailureKind; detail: string } };
 
+export type InscapeRuntimeEnsureResult =
+  | {
+      readonly ok: true;
+      readonly scope: {
+        readonly client: InscapeAiRuntimeClient;
+        readonly signal: AbortSignal;
+      };
+    }
+  | {
+      readonly ok: false;
+      readonly reason: string;
+      readonly prompted: boolean;
+    };
+
 export type InscapeRuntimeAiClientOptions = {
   readonly getClient?: () => InscapeAiRuntimeClient;
+  readonly ensureRuntime?: () => Promise<InscapeRuntimeEnsureResult>;
   readonly signal?: AbortSignal;
   readonly canProcess: () => boolean;
   readonly beforeGenerate: () => Promise<boolean>;
@@ -36,6 +52,10 @@ export interface InscapeRuntimeAiClient {
   generate(request: InscapeTextRequest): Promise<InscapeTextResult>;
 }
 
+export function shouldShowInscapeAiError(kind: InscapeTextFailureKind): boolean {
+  return kind !== 'processing_stopped' && kind !== 'connection_required';
+}
+
 export function createInscapeRuntimeAiClient(
   options: InscapeRuntimeAiClientOptions,
 ): InscapeRuntimeAiClient {
@@ -44,7 +64,6 @@ export function createInscapeRuntimeAiClient(
     ok: false,
     failure: { kind: 'processing_stopped', detail: 'Source material is no longer available for analysis.' },
   });
-  const isActive = () => !options.signal?.aborted && options.canProcess();
   return {
     async generate(request) {
       // @nimi-authority: rule.inscape.runtime-ai.r003
@@ -53,14 +72,58 @@ export function createInscapeRuntimeAiClient(
           ok: false,
           failure: { kind: 'unsupported_mode', detail: 'Unsupported structured exploration mode.' },
         };
+      let activeSignal = options.signal;
+      const isActive = (signal: AbortSignal | undefined = activeSignal) =>
+        !signal?.aborted && options.canProcess();
       try {
         // @nimi-authority: rule.inscape.privacy.r003
-        if (!isActive()) return stopped();
-        if (!(await options.beforeGenerate()) || !isActive()) return stopped();
+        if (options.ensureRuntime) {
+          if (!options.canProcess()) return stopped();
+          if (!(await options.beforeGenerate()) || !options.canProcess()) return stopped();
+        } else {
+          if (!isActive()) return stopped();
+          if (!(await options.beforeGenerate()) || !isActive()) return stopped();
+        }
         // @nimi-authority: rule.inscape.runtime-ai.r002
-        const client = getClient();
+        let client: InscapeAiRuntimeClient;
+        if (options.ensureRuntime) {
+          const ensured = await options.ensureRuntime();
+          if (!options.canProcess()) return stopped();
+          if (!ensured.ok) {
+            if (ensured.prompted) {
+              return {
+                ok: false,
+                failure: {
+                  kind: 'connection_required',
+                  detail: 'Nimi Runtime connection or local model selection is required.',
+                },
+              };
+            }
+            if (ensured.reason === 'slot-unconfigured' || ensured.reason === 'slot-blocked') {
+              return {
+                ok: false,
+                failure: {
+                  kind: 'scheduling_denied',
+                  detail: 'Inscape requires a local text model route.',
+                },
+              };
+            }
+            return {
+              ok: false,
+              failure: {
+                kind: 'runtime_unavailable',
+                detail: `Inscape Runtime access is unavailable (${ensured.reason}).`,
+              },
+            };
+          }
+          client = ensured.scope.client;
+          activeSignal = ensured.scope.signal;
+          if (!isActive(activeSignal)) return stopped();
+        } else {
+          client = getClient();
+        }
         const config = await client.aiConfig.get({ slotId: INSCAPE_MAIN_SLOT_ID });
-        if (!isActive()) return stopped();
+        if (!isActive(activeSignal)) return stopped();
         const binding = config.config?.capabilities.find(
           (item) => item.capabilityContract === 'text.generate',
         );
@@ -89,10 +152,10 @@ export function createInscapeRuntimeAiClient(
           {
             selection: { slotId: INSCAPE_MAIN_SLOT_ID },
             routePolicy: 'local-only',
-            ...(options.signal ? { signal: options.signal } : {}),
+            ...(activeSignal ? { signal: activeSignal } : {}),
           },
         );
-        if (!isActive()) return stopped();
+        if (!isActive(activeSignal)) return stopped();
         if (result.output.type !== 'text-generate') {
           return {
             ok: false,
@@ -123,7 +186,7 @@ export function createInscapeRuntimeAiClient(
         }
         return { ok: true, text: output };
       } catch (error) {
-        if (options.signal?.aborted) return stopped();
+        if (activeSignal?.aborted) return stopped();
         return {
           ok: false,
           failure: {

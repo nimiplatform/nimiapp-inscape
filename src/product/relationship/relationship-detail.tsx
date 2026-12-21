@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessagesSquare, Plus, ScanHeart, Sparkles, Pencil, Trash2 } from 'lucide-react';
 import { useInscapeStore, useInscapeAiClient } from '../state/inscape-store-provider.tsx';
+import { shouldShowInscapeAiError } from '../../shell/ai/inscape-runtime-ai-client.ts';
 import { buildFrictionPrompt } from './relationship-prompts.ts';
 import { CommunicationRewrite } from './communication-rewrite.tsx';
 import { DyadInsight } from './dyad-insight.tsx';
@@ -105,7 +106,7 @@ export function RelationshipDetail({
           refusal: null,
           other_reference_type: other?.type_profile?.leading_type ?? null,
         });
-      else if (result.failure.kind !== 'processing_stopped') setError(result.failure.detail);
+      else if (shouldShowInscapeAiError(result.failure.kind)) setError(result.failure.detail);
     } finally {
       setWorking(false);
       setLoadingAi(false);

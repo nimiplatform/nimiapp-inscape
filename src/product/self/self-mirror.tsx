@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Fingerprint, Sparkles } from 'lucide-react';
 import { useInscapeStore, useInscapeAiClient } from '../state/inscape-store-provider.tsx';
+import { shouldShowInscapeAiError } from '../../shell/ai/inscape-runtime-ai-client.ts';
 import { analyzeSelf } from './self-analysis.ts';
 import { buildSelfMirrorPrompt } from './self-prompts.ts';
 import type { TypeProfile } from '../../domain/type-profile.ts';
@@ -40,7 +41,7 @@ export function SelfMirror({ profile }: { profile: TypeProfile | null }) {
         refusal: null,
         other_reference_type: null,
       });
-    else if (result.failure.kind !== 'processing_stopped') setError(result.failure.detail);
+    else if (shouldShowInscapeAiError(result.failure.kind)) setError(result.failure.detail);
     setWorking(false);
     setLoadingAi(false);
   }

@@ -1,47 +1,42 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { getNimiShell, waitForNimiShell, type NimiAppScope, type NimiShellElement } from '@nimiplatform/app-shell';
+import { getNimiShell, waitForNimiShell, type NimiShellElement, type NimiShellEvents } from '@nimiplatform/app-shell';
+import {
+  INITIAL_INSCAPE_SHELL_STATE,
+  readInscapeShellState,
+  reduceInscapeRevoked,
+  reduceInscapeScopeChange,
+  type InscapeShellState,
+} from './nimi-shell-state.ts';
 
-type InscapeShellState = {
-  readonly scope: NimiAppScope | null;
-  readonly viewKey: string | null;
-  readonly isWeb: boolean;
-  readonly error: string | null;
-};
-
-const initial: InscapeShellState = { scope: null, viewKey: null, isWeb: false, error: null };
 const NimiShellContext = createContext<InscapeShellState | null>(null);
 
-function readView(shell: NimiShellElement, previous: InscapeShellState): InscapeShellState {
-  const snapshot = shell.snapshot;
-  if (snapshot.pendingRevocation || snapshot.identity.status !== 'signed-in') return initial;
-  const web = snapshot.webView;
-  const scope = shell.scope;
-  const viewKey = web?.viewKey ?? scope?.viewKey ?? null;
-  if (!viewKey) return initial;
-  // During a retained disconnect the old signal is aborted. It keeps the store
-  // mounted while preventing both storage writes and new AI requests.
-  if (!scope && web && previous.viewKey === web.viewKey) return previous;
-  return { scope, viewKey, isWeb: web !== null, error: null };
-}
-
 export function NimiShellProvider({ children }: { readonly children: ReactNode }) {
-  const [view, setView] = useState(initial);
+  const [view, setView] = useState<InscapeShellState>(INITIAL_INSCAPE_SHELL_STATE);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     const attach = (shell: NimiShellElement) => {
       if (signal.aborted) return;
-      const sync = () => setView(previous => readView(shell, previous));
-      shell.addEventListener('nimi:state-change', sync, { signal });
-      shell.addEventListener('nimi:scope-change', sync, { signal });
-      shell.addEventListener('nimi:revoked', () => setView(initial), { signal });
-      sync();
+      const syncState = () => setView((previous) => readInscapeShellState(shell, previous));
+      const handleScopeChange = (event: NimiShellEvents['nimi:scope-change']) => {
+        setView((previous) => reduceInscapeScopeChange(event.detail, shell, previous));
+      };
+      const handleRevoked = () => setView(reduceInscapeRevoked);
+      shell.addEventListener('nimi:state-change', syncState, { signal });
+      shell.addEventListener('nimi:scope-change', handleScopeChange, { signal });
+      shell.addEventListener('nimi:revoked', handleRevoked, { signal });
+      syncState();
     };
     const shell = getNimiShell();
     if (shell?.ready) attach(shell);
     else void waitForNimiShell({ signal }).then(attach).catch((error: unknown) => {
-      if (!signal.aborted) setView({ ...initial, error: error instanceof Error ? error.message : String(error) });
+      if (!signal.aborted) {
+        setView({
+          ...INITIAL_INSCAPE_SHELL_STATE,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     });
     return () => controller.abort();
   }, []);

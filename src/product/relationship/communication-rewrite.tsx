@@ -5,6 +5,7 @@ import { Check, Copy, Sparkles } from 'lucide-react';
 import { AiError, LoadingRead, ReadFeedback } from '../components/primitives.tsx';
 import { ReadingHistory, useReadingHistory } from '../components/reading-history.tsx';
 import { useInscapeStore, useInscapeAiClient } from '../state/inscape-store-provider.tsx';
+import { shouldShowInscapeAiError } from '../../shell/ai/inscape-runtime-ai-client.ts';
 import { classifyRewriteContext } from './rewrite-classifier.ts';
 import { buildRewritePrompt } from './rewrite-prompts.ts';
 import { parseRewriteResult } from '../../domain/rewrite.ts';
@@ -74,7 +75,7 @@ export function CommunicationRewrite({
       );
       setLoadingAi(false);
       if (!generated.ok) {
-        if (generated.failure.kind !== 'processing_stopped') setError(generated.failure.detail);
+        if (shouldShowInscapeAiError(generated.failure.kind)) setError(generated.failure.detail);
         return;
       }
       const parsed = parseRewriteResult(generated.text);

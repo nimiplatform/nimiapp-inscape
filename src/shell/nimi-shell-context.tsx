@@ -1,10 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { getNimiShell, waitForNimiShell, type NimiShellElement, type NimiShellEvents } from '@nimiplatform/app-shell';
+import { getNimiShell, waitForNimiShell, type NimiShellElement } from '@nimiplatform/app-shell';
 import {
   INITIAL_INSCAPE_SHELL_STATE,
   readInscapeShellState,
-  reduceInscapeRevoked,
-  reduceInscapeScopeChange,
   type InscapeShellState,
 } from './nimi-shell-state.ts';
 
@@ -19,13 +17,7 @@ export function NimiShellProvider({ children }: { readonly children: ReactNode }
     const attach = (shell: NimiShellElement) => {
       if (signal.aborted) return;
       const syncState = () => setView((previous) => readInscapeShellState(shell, previous));
-      const handleScopeChange = (event: NimiShellEvents['nimi:scope-change']) => {
-        setView((previous) => reduceInscapeScopeChange(event.detail, shell, previous));
-      };
-      const handleRevoked = () => setView(reduceInscapeRevoked);
       shell.addEventListener('nimi:state-change', syncState, { signal });
-      shell.addEventListener('nimi:scope-change', handleScopeChange, { signal });
-      shell.addEventListener('nimi:revoked', handleRevoked, { signal });
       syncState();
     };
     const shell = getNimiShell();

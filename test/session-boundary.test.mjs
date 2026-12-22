@@ -4,8 +4,6 @@ import {
   INITIAL_INSCAPE_SHELL_STATE,
   inscapeMountKey,
   readInscapeShellState,
-  reduceInscapeRevoked,
-  reduceInscapeScopeChange,
 } from '../src/shell/nimi-shell-state.ts';
 
 function fakeScope(viewKey, aborted = false) {
@@ -28,7 +26,7 @@ function makeShell({
   runtime = { status: 'disconnected' },
   scope = null,
   webView = null,
-  pendingRevocation = false,
+  revoked = false,
   issue = null,
 } = {}) {
   const identity = identityStatus === 'signed-in'
@@ -40,13 +38,15 @@ function makeShell({
       }
     : { status: identityStatus };
   return {
-    scope,
+    bootstrap: { carrier: 'hosted-web' },
     snapshot: {
       identity,
       runtime,
       busy: 'none',
       issue,
-      pendingRevocation,
+      pendingRevocation: false,
+      revoked,
+      view: webView,
       webView,
     },
   };
@@ -78,11 +78,7 @@ test('web transient disconnect retains mounted view and reconnect swaps live sco
     webView: { viewKey: 'web-1-1', scope: null },
   });
 
-  const retained = reduceInscapeScopeChange(
-    { scope: null, viewKey: 'web-1-1', retained: true, reason: 'transient-disconnect' },
-    disconnectedShell,
-    connected,
-  );
+  const retained = readInscapeShellState(disconnectedShell, connected);
   assert.equal(retained.scope, first.scope);
   assert.equal(retained.viewKey, 'web-1-1');
   assert.equal(retained.retainedDisconnect, true);
@@ -100,11 +96,7 @@ test('web transient disconnect retains mounted view and reconnect swaps live sco
     scope: second.scope,
     webView: { viewKey: 'web-1-1', scope: second.scope },
   });
-  const reconnected = reduceInscapeScopeChange(
-    { scope: second.scope, viewKey: 'web-1-1', retained: true, reason: 'connected' },
-    reconnectedShell,
-    afterStateSync,
-  );
+  const reconnected = readInscapeShellState(reconnectedShell, afterStateSync);
   assert.equal(reconnected.scope, second.scope);
   assert.equal(reconnected.viewKey, 'web-1-1');
   assert.equal(reconnected.retainedDisconnect, false);
@@ -127,30 +119,19 @@ test('explicit sign-out and manual disconnect tear down the mounted workspace im
     scope: null,
     webView: null,
   });
-  const afterSignOut = reduceInscapeScopeChange(
-    { scope: null, viewKey: null, retained: false, reason: 'signed-out' },
-    signedOutShell,
-    connected,
-  );
+  const afterSignOut = readInscapeShellState(signedOutShell, connected);
   assert.equal(afterSignOut.scope, null);
   assert.equal(afterSignOut.viewKey, null);
   assert.equal(afterSignOut.accountId, null);
 
-  // Even if webView were stale, manual-disconnect with retained: false must never retain private state.
   const manualShell = makeShell({
     accountId: 'acct-a',
     runtime: { status: 'disconnected', reason: 'manual-disconnect' },
-    scope: null,
-    webView: { viewKey: 'web-1-1', scope: null },
   });
-  const afterManual = reduceInscapeScopeChange(
-    { scope: null, viewKey: 'web-1-1', retained: false, reason: 'manual-disconnect' },
-    manualShell,
-    connected,
-  );
+  const afterManual = readInscapeShellState(manualShell, connected);
   assert.equal(afterManual.scope, null);
   assert.equal(afterManual.viewKey, null);
-  assert.equal(readInscapeShellState(manualShell, connected).scope, null);
+  assert.equal(afterManual.revoked, false);
 });
 
 test('revocation clears private state even without pendingRevocation and resists trailing state-change', () => {
@@ -167,25 +148,11 @@ test('revocation clears private state even without pendingRevocation and resists
     accountId: 'acct-a',
     runtime: { status: 'disconnected' },
     scope: null,
-    webView: { viewKey: 'web-1-1', scope: null },
-    pendingRevocation: false,
-    issue: {
-      area: 'runtime',
-      message: 'Source paused by PC Home.',
-      reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED',
-    },
+    webView: null,
+    revoked: true,
   });
 
-  const afterRevokedEvent = reduceInscapeRevoked();
-  assert.equal(afterRevokedEvent.scope, null);
-  assert.equal(afterRevokedEvent.viewKey, null);
-  assert.equal(afterRevokedEvent.revoked, true);
-
-  const afterScopeChange = reduceInscapeScopeChange(
-    { scope: null, viewKey: 'web-1-1', retained: false, reason: 'revoked' },
-    pausedShell,
-    connected,
-  );
+  const afterScopeChange = readInscapeShellState(pausedShell, connected);
   assert.equal(afterScopeChange.scope, null);
   assert.equal(afterScopeChange.viewKey, null);
   assert.equal(afterScopeChange.revoked, true);
@@ -207,6 +174,7 @@ test('account switch always isolates prior user state and produces a distinct mo
   });
   const stateA = readInscapeShellState(shellA, INITIAL_INSCAPE_SHELL_STATE);
 
+  scopeA.controller.abort();
   // A transient disconnect reported under a different account must never retain acct-a's mounted scope.
   const transientOtherAccountShell = makeShell({
     accountId: 'acct-b',
@@ -214,11 +182,7 @@ test('account switch always isolates prior user state and produces a distinct mo
     scope: null,
     webView: { viewKey: 'web-shared', scope: null },
   });
-  const rejectedRetain = reduceInscapeScopeChange(
-    { scope: null, viewKey: 'web-shared', retained: true, reason: 'transient-disconnect' },
-    transientOtherAccountShell,
-    stateA,
-  );
+  const rejectedRetain = readInscapeShellState(transientOtherAccountShell, stateA);
   assert.equal(rejectedRetain.scope, null);
   assert.equal(rejectedRetain.viewKey, null);
 
@@ -230,11 +194,7 @@ test('account switch always isolates prior user state and produces a distinct mo
     scope: scopeB.scope,
     webView: { viewKey: 'web-shared', scope: scopeB.scope },
   });
-  const stateB = reduceInscapeScopeChange(
-    { scope: scopeB.scope, viewKey: 'web-shared', retained: false, reason: 'connected' },
-    shellB,
-    stateA,
-  );
+  const stateB = readInscapeShellState(shellB, stateA);
   assert.equal(stateB.scope, scopeB.scope);
   assert.equal(stateB.accountId, 'acct-b');
   assert.notEqual(

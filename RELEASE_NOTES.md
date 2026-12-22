@@ -1,3 +1,7 @@
+## 0.1.11
+
+- The reflection workspace checks your current session when you return and stops using it if access is withdrawn.
+
 ## 0.1.10
 
 - Open Nimi Center from a reflection to choose a local text model without leaving the draft.
